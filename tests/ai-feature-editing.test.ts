@@ -70,6 +70,8 @@ describe("who changed a feature: the migration (#453)", () => {
       "20261207000000_story_switch.sql",
       "20261208000000_companion_preview.sql",
       "20261209000000_story_switch_stage_zero.sql",
+      // #518: the rest chat's round count.
+      "20261210000000_rest_rounds.sql",
     ]);
     expect(names.indexOf(MIGRATION)).toBeGreaterThan(
       names.indexOf("20261130000000_ai_features.sql"),
