@@ -45,7 +45,7 @@
 //   - no Companion, story, part title or field row is written;
 //   - #526: when the export has app/stage0/<story>.stage0.json files (then for every story), each
 //     story's new slices, steps and scene wait in story_inputs.stage_zero_next for its switch-over
-//     (migration 20261209000000). stage_zero, which phones read, is not touched; a story already
+//     (migration 20261211000000). stage_zero, which phones read, is not touched; a story already
 //     switched over is left alone; the undo clears them. Without stage 0 files, no input row is
 //     written, as before.
 // The import's own drafts are the versions no editor wrote (created_by null) and nobody ever

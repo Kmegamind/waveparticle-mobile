@@ -1,5 +1,5 @@
 -- A story's switch-over also replaces its stage 0 slices, steps and scene (#526,
--- docs/decisions/0041). Run after 20261208000000_companion_preview.sql. Nothing here changes a
+-- docs/decisions/0041). Run after 20261210000000_rest_rounds.sql. Nothing here changes a
 -- story: the import and the switch-over stay SQL that scripts/content/import-drafts.mjs and
 -- scripts/content/switch-story.mjs print, which the owner runs in the SQL editor.
 --

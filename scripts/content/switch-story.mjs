@@ -23,7 +23,7 @@
 //     the provenance outsideRepository and switchedOver, so the repository's content export never
 //     writes the new stage 0 to docs/demo and the content import never overwrites it;
 //   - records what was published, the part titles, and the exact stage_zero and provenance text
-//     before and after in private.story_switches (migrations 20261207000000 and 20261209000000).
+//     before and after in private.story_switches (migrations 20261207000000 and 20261211000000).
 // Nothing is printed when the story has no stage 0 file in the export. It stops, changing
 // nothing, when the account is unknown, the story is not his, the story is already switched over,
 // or a card of the new set has no version with the file's text (the draft import has not run).

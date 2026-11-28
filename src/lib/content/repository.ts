@@ -136,7 +136,7 @@ export async function readStoryCardsFromSupabase(options: {
 /**
  * #526: the new stage 0 values (slices, steps, scene) of each story that waits for its
  * switch-over, by story id, through `get_story_stage_zero_next` with the same reader key
- * (supabase/migrations/20261209000000_story_switch_stage_zero.sql). For the admin's card checks
+ * (supabase/migrations/20261211000000_story_switch_stage_zero.sql). For the admin's card checks
  * only; phones never read it. Not cached. Throws when the read fails (for example before that
  * migration is applied).
  */
