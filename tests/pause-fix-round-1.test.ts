@@ -201,7 +201,7 @@ describe("I3 one time limit for the whole pause", () => {
       writeStuckStory: stuck,
       writePausePredicament: predicament,
     } as unknown as ModelGateway;
-    await pauseMessageFor(seed, { pauseNumber: 1 }, g);
+    await pauseMessageFor(seed, { storyId: "site-search", pauseNumber: 1 }, g);
     const a = (stuck.mock.calls[0] as unknown as [{ startedAt: number }])[0].startedAt;
     const b = (predicament.mock.calls[0] as unknown as [{ startedAt: number }])[0].startedAt;
     expect(typeof a).toBe("number");

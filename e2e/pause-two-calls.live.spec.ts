@@ -34,6 +34,7 @@ async function seed(page: Page) {
           { title: "Draft", description: "", minutes: 30 },
         ],
         currentStep: 0,
+        storyId: "site-search",
       }),
     );
   });

@@ -9,9 +9,22 @@ import { usePrototypeState } from "./use-prototype-state";
  * The test path's start page. Any of the 26 Oppenheimer stories can be chosen (#254); the goal
  * sentence and "Who I am" shown here come from that story's inputs.
  */
-export function TryHome({ stories }: { stories: StoryProfile[] }) {
+export function TryHome({
+  stories,
+  startStoryId,
+}: {
+  stories: StoryProfile[];
+  startStoryId: string | null;
+}) {
   const { ready, state, update, reset } = usePrototypeState();
-  const story = pickStory(stories, state.storyId);
+  const story = pickStory(stories, state.storyId, startStoryId);
+  if (!story) {
+    return (
+      <main className="app-screen try-screen" data-ready={ready ? "true" : "false"}>
+        <p>There are no stories to play yet.</p>
+      </main>
+    );
+  }
   const chosenId = story.id;
 
   return (

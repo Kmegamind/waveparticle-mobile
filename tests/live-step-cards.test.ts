@@ -46,6 +46,7 @@ function recordingGateway() {
 }
 
 const request = (overrides: Partial<StepCardsRequest> = {}): StepCardsRequest => ({
+  storyId: "site-search",
   index: 1,
   planMinutes: [20, 25, 15],
   earlierCards: [],
@@ -266,6 +267,7 @@ describe("#43 the request from the page is checked (it is a public endpoint)", (
       }),
     ).toBeNull();
     const many = normaliseStepCardsRequest(seed, {
+      storyId: "site-search",
       index: 0,
       planMinutes: [10],
       earlierCards: [...Array(80).fill("I wait."), 5, "x".repeat(601)],

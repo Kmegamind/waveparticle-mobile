@@ -2,10 +2,15 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ModelGateway } from "@/lib/model-gateway";
-import { cardsForStep, normaliseStepCardsRequest } from "@/lib/prototype/focus-cards";
+import {
+  cardsForStep,
+  normaliseStepCardsRequest,
+  type StepCardsRequest,
+} from "@/lib/prototype/focus-cards";
 import { pauseMessageFor, restReplyFor, returnLineFor } from "@/lib/prototype/rest-lines";
 import { syncSession } from "@/lib/prototype/session";
-import { DEFAULT_STORY_ID, pickStory } from "@/lib/prototype/story-ids";
+import { pickStory } from "@/lib/prototype/story-ids";
+import { guestStartStoryId } from "@/lib/prototype/guest-start";
 import {
   generationInputs,
   storyProfile,
@@ -213,7 +218,7 @@ describe("#254 AC4 no stored card text reaches the page when a model is configur
 });
 
 describe("#254 AC5 the request keeps its story", () => {
-  it("keeps a known story, refuses an unknown one, and reads an old request as chapter 8", () => {
+  it("keeps a known story, refuses an unknown one, and refuses a missing one (#532)", () => {
     expect(
       normaliseStepCardsRequest(seed, {
         storyId: "trinity",
@@ -232,9 +237,19 @@ describe("#254 AC5 the request keeps its story", () => {
     ).toBeNull();
     expect(
       normaliseStepCardsRequest(seed, { index: 0, planMinutes: [10], earlierCards: [] }),
-    ).toMatchObject({
-      storyId: "site-search",
-    });
+    ).toBeNull();
+  });
+
+  it("#532 a step-cards request without a story id is failed, never another story's cards", async () => {
+    const { gateway, writeStepCards } = recordingGateway();
+    expect(
+      await cardsForStep(
+        seed,
+        { index: 0, planMinutes: [10], earlierCards: [] } as unknown as StepCardsRequest,
+        gateway,
+      ),
+    ).toEqual({ status: "failed" });
+    expect(writeStepCards).not.toHaveBeenCalled();
   });
 });
 
@@ -269,6 +284,23 @@ describe("#254 review: the story never switches", () => {
     expect(writeReturnPopup).not.toHaveBeenCalled();
   });
 
+  it("#532 a missing story id fails his pause, rest and return lines too", async () => {
+    const { gateway, writeStuckStory } = recordingGateway();
+    const writeRestReply = vi.fn();
+    const writeReturnPopup = vi.fn();
+    Object.assign(gateway, { writeRestReply, writeReturnPopup });
+    expect(await pauseMessageFor(seed, { pauseNumber: 1 }, gateway)).toEqual({ status: "failed" });
+    expect(
+      await restReplyFor(seed, { message: "hello", history: [], replyIndex: 0 }, gateway),
+    ).toEqual({ status: "failed" });
+    expect(await returnLineFor(seed, { trigger: "rest", awayMinutes: 3 }, gateway)).toEqual({
+      status: "failed",
+    });
+    expect(writeStuckStory).not.toHaveBeenCalled();
+    expect(writeRestReply).not.toHaveBeenCalled();
+    expect(writeReturnPopup).not.toHaveBeenCalled();
+  });
+
   it("the focus session of one story is never reused for another with the same Plan", () => {
     const plan = {
       goal: { text: "Read the paper", minutes: 20 },
@@ -279,17 +311,35 @@ describe("#254 review: the story never switches", () => {
     expect(syncSession(chapter8, { ...plan, storyId: "bohr-difficulties" }, 1)).not.toBe(chapter8);
   });
 
-  it("every screen picks the story the same way: the chosen one, else chapter 8", () => {
+  it("#532 every screen picks the story the same way: the chosen one, else the start story from the data", () => {
     const stories = storyProfiles(seed);
-    expect(pickStory(stories, "trinity").id).toBe("trinity");
-    expect(pickStory(stories, undefined).id).toBe(DEFAULT_STORY_ID);
-    expect(pickStory(stories, "nope").id).toBe(DEFAULT_STORY_ID);
+    const start = guestStartStoryId(seed);
+    // The start story is the first of the default Companion by sequence (D4: nothing finished yet).
+    expect(start).toBe(stories[0].id);
+    expect(pickStory(stories, "trinity", start)?.id).toBe("trinity");
+    expect(pickStory(stories, undefined, start)?.id).toBe(start);
+    expect(pickStory(stories, "nope", start)?.id).toBe(start);
+    expect(pickStory([], undefined, null)).toBeUndefined();
     for (const file of [
       "src/app/try/try-home.tsx",
       "src/app/try/focus/focus-screen.tsx",
       "src/app/try/goal/goal-dialogue.tsx",
+      "src/app/try/rest/rest-screen.tsx",
     ]) {
       expect(read(file), file).toContain("pickStory(");
+      expect(read(file), file).not.toContain('"site-search"');
+    }
+  });
+
+  it("#532 no source names a default story", () => {
+    for (const file of [
+      "src/lib/prototype/story-ids.ts",
+      "src/lib/prototype/focus-cards.ts",
+      "src/lib/prototype/rest-lines.ts",
+      "src/lib/prototype/session.ts",
+      "src/lib/prototype/guest-start.ts",
+    ]) {
+      expect(read(file), file).not.toContain("DEFAULT_STORY_ID");
       expect(read(file), file).not.toContain('"site-search"');
     }
   });

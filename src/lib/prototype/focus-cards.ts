@@ -3,7 +3,6 @@ import type { ModelGateway } from "@/lib/model-gateway";
 import { MODEL_GATEWAY_ENV_NAMES } from "@/lib/model-gateway/server";
 import { startStory } from "@/lib/story/start";
 import { maxStoryCards, type StepCards } from "./session";
-import { DEFAULT_STORY_ID } from "./story-ids";
 import { generationInputs, isStoryId, storyById } from "./story-inputs";
 import { loadTestStory } from "./test-story";
 
@@ -18,14 +17,12 @@ import { loadTestStory } from "./test-story";
  * minutes and the cards already shown in this run (his own lines, for CARD-NEW).
  */
 export type StepCardsRequest = {
-  /** The story being played (#254); one of the 26 Oppenheimer stories. Missing: chapter 8. */
+  /** The story being played (#254); one of the 26 Oppenheimer stories. Required: a missing id is refused (#532). */
   storyId?: string;
   index: number;
   planMinutes: number[];
   earlierCards: string[];
 };
-
-export { DEFAULT_STORY_ID };
 
 const MAX_STEPS = 50;
 const MAX_STEP_MINUTES = 24 * 60;
@@ -71,8 +68,8 @@ export function normaliseStepCardsRequest(
         typeof card === "string" && card.length > 0 && card.length <= MAX_CARD_LENGTH,
     )
     .slice(-MAX_EARLIER_CARDS);
-  const storyId = value.storyId === undefined ? DEFAULT_STORY_ID : value.storyId;
-  // An unknown story is refused, never swapped for another one (#254 AC5).
+  const storyId = value.storyId;
+  // A missing or unknown story is refused, never swapped for another one (#254 AC5, #532).
   if (!isStoryId(content, storyId)) return null;
   return { storyId, index, planMinutes: [...planMinutes] as number[], earlierCards };
 }
@@ -127,8 +124,9 @@ export async function cardsForStep(
   if (!gateway) return { status: "ok", isTestData: true, cards: testCards(request.index) };
   try {
     // No user-written text leaves the server (#216): only the Story side and numbers.
-    const storyId = request.storyId ?? DEFAULT_STORY_ID;
-    const story = storyById(content, storyId);
+    // #532: no default story; a request without one is failed.
+    if (request.storyId === undefined) return { status: "failed" };
+    const story = storyById(content, request.storyId);
     const { share, facts, stepFacts, mustUse, stepCount } = stepBrief(content, story, request);
     const minutes = request.planMinutes[request.index];
     const result = await gateway.writeStepCards({

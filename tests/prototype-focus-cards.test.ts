@@ -22,7 +22,7 @@ describe("#12 AC1 and #17 AC3 test data: Step 1 opens with the background card",
   it("uses the background card as Step 1's one opening card", async () => {
     const result = await cardsForStep(
       seed,
-      { index: 0, planMinutes: [20], earlierCards: [] },
+      { storyId: "site-search", index: 0, planMinutes: [20], earlierCards: [] },
       null,
     );
     expect(result).toEqual({
@@ -35,7 +35,7 @@ describe("#12 AC1 and #17 AC3 test data: Step 1 opens with the background card",
   it("opens later Steps with the card about what he just finished", async () => {
     const result = await cardsForStep(
       seed,
-      { index: 1, planMinutes: [20, 20], earlierCards: [] },
+      { storyId: "site-search", index: 1, planMinutes: [20, 20], earlierCards: [] },
       null,
     );
     expect(result.status).toBe("ok");
@@ -54,7 +54,7 @@ describe("FAIL-SCREEN with the model configured", () => {
     });
     const result = await cardsForStep(
       seed,
-      { index: 2, planMinutes: [20, 20, 15], earlierCards: [] },
+      { storyId: "site-search", index: 2, planMinutes: [20, 20, 15], earlierCards: [] },
       gateway,
     );
     expect(result).toEqual({
@@ -69,7 +69,11 @@ describe("FAIL-SCREEN with the model configured", () => {
 
   it("never sends the Goal text to the model", async () => {
     const { gateway, writeStepCards } = gatewayReturning({ source: "generated", cards: ["a"] });
-    await cardsForStep(seed, { index: 0, planMinutes: [15], earlierCards: [] }, gateway);
+    await cardsForStep(
+      seed,
+      { storyId: "site-search", index: 0, planMinutes: [15], earlierCards: [] },
+      gateway,
+    );
     expect(JSON.stringify(writeStepCards.mock.calls)).not.toContain("Write the report");
   });
 
@@ -87,7 +91,11 @@ describe("FAIL-SCREEN with the model configured", () => {
     for (const outcome of outcomes) {
       const { gateway } = gatewayReturning(outcome);
       expect(
-        await cardsForStep(seed, { index: 0, planMinutes: [15], earlierCards: [] }, gateway),
+        await cardsForStep(
+          seed,
+          { storyId: "site-search", index: 0, planMinutes: [15], earlierCards: [] },
+          gateway,
+        ),
       ).toEqual({
         status: "failed",
       });
