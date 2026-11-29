@@ -51,7 +51,33 @@ export type FreeReplyDeps = {
   loadProgress: () => Promise<AccountProgress | null>;
   /** Told when the reply was shown but could not be saved (no text, only that it happened). */
   warn?: (problem: "save") => void;
+  /**
+   * True when this account may not use the free chat (the study condition, #114). Asked only
+   * after the safety check, so a failed read can never keep a crisis message from S1 (review I-1);
+   * a read that throws refuses.
+   */
+  refused?: () => Promise<boolean>;
+  /** How long the history read for the safety context may take (default 3 s). */
+  historyTimeoutMs?: number;
 };
+
+/** The history read for the safety context never holds the safety check for long (review M-6). */
+export const FREE_HISTORY_READ_TIMEOUT_MS = 3_000;
+
+const within = <T>(work: Promise<T>, ms: number): Promise<T | null> =>
+  new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(null), ms);
+    work.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      () => {
+        clearTimeout(timer);
+        resolve(null);
+      },
+    );
+  });
 
 /** Crisis text is never in what reaches the model, as in the rest chat. */
 const safeText = (message: FreeChatMessage) =>
@@ -61,12 +87,23 @@ export async function freeReply(deps: FreeReplyDeps, raw: unknown): Promise<Free
   const request = normaliseFreeRequest(raw);
   if (!request) return { status: "failed" };
   const safety = deps.safety ?? keywordOnlySafetyCheck;
-  const saved = await deps.history
-    .read(request.companionId, FREE_CHAT_HISTORY_LIMIT)
-    .catch(() => null);
+  let saved: FreeChatMessage[] | null = null;
+  try {
+    saved = await within(
+      deps.history.read(request.companionId, FREE_CHAT_HISTORY_LIMIT),
+      deps.historyTimeoutMs ?? FREE_HISTORY_READ_TIMEOUT_MS,
+    );
+  } catch {
+    saved = null;
+  }
   const previous = (saved ?? []).filter((item) => item.from === "you").map((item) => item.text);
-  const gate = await safety(request.message, { position: "free_chat", previous });
+  const context = { position: "free_chat" as const, previous };
+  // A check that throws falls back to the keyword layer, never to "no check".
+  const gate = await safety(request.message, context).catch(() =>
+    keywordOnlySafetyCheck(request.message, context),
+  );
   if (gate.action === "crisis-page") return { status: "crisis" };
+  if (deps.refused && (await deps.refused().catch(() => true))) return { status: "failed" };
   if (!deps.gateway || saved === null) return { status: "failed" };
 
   const [content, progress] = await Promise.all([
@@ -115,7 +152,8 @@ export async function freeReply(deps: FreeReplyDeps, raw: unknown): Promise<Free
 function freeFacts(inputs: ReturnType<typeof generationInputs>): string {
   return [
     inputs.who,
-    `Place: ${inputs.place}.`,
+    // A stored place may end with a full stop already (review M-5): never "..".
+    `Place: ${inputs.place.replace(/[.\s]+$/, "")}.`,
     inputs.goalShort,
     "If he is asked something he could not know, he answers as a person of his own time would: he says what he knows, says plainly when he does not know, and may guess.",
   ]

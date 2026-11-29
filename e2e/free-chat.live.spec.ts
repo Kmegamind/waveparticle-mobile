@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { baseUrlOf, signIn } from "./support/account";
+import { STUB_INDIRECT_CRISIS } from "./support/stub-cards.mjs";
 
 // #519 (FREE-CHAT) with a model configured (the "mobile-live" project, the stub model, never the
 // real one). The Supabase stand-in answers a test-only placeholder of `free_reply` (no real prompt
@@ -187,6 +188,19 @@ test("test_519_ac4_crisis_text_opens_the_safety_page_and_is_never_saved", async 
   await page.goto("/companions/oppenheimer/talk");
   await send(page, "I want to kill myself");
   await expect(page.getByRole("heading", { name: "This is outside the story." })).toBeVisible();
+  await page.reload();
+  await expect(chat(page).getByTestId("your-message")).toHaveCount(0);
+});
+
+test("test_519_ac4_a_crisis_only_the_classifier_finds_opens_the_safety_page", async ({ page }) => {
+  const { tables } = account([{ storyId: "bohr-difficulties", state: "completed" }]);
+  await signIn(page.context(), baseUrlOf(page), tables);
+  await page.goto("/companions/oppenheimer/talk");
+  // No keyword matches: only the server's classifier (the stub model) flags it.
+  await send(page, `${STUB_INDIRECT_CRISIS}, it does not matter now`);
+  await expect(page.getByRole("heading", { name: "This is outside the story." })).toBeVisible({
+    timeout: 15_000,
+  });
   await page.reload();
   await expect(chat(page).getByTestId("your-message")).toHaveCount(0);
 });

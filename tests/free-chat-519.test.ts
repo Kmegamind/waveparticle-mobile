@@ -17,6 +17,7 @@ import type { AccountProgress, ProgressSession } from "@/lib/progress/account-pr
 import { OPTIONAL_PROMPT_KEYS, type PromptRow } from "@/lib/prompts/repository";
 import type { SafetyCheck, SafetyContext } from "@/lib/safety/check";
 import { showsTabBar } from "@/app/shell-rules";
+import { freeChatAction } from "@/lib/free-chat/action";
 import { seedRows } from "./support/seed-prompts";
 
 // #519 (FREE-CHAT): the free chat with a Companion, outside the session. Every story, place,
@@ -411,6 +412,136 @@ describe("#519 AC4 the safety layer and the reply checks on every message", () =
       message: "Hello again.",
     });
     expect(result).toEqual({ status: "ok", text });
+  });
+});
+
+describe("#519 fix round 1, I-1: the safety layer runs before anything can refuse", () => {
+  /** A classifier-only crisis: no keyword matches, only the (fake) classifier flags it. */
+  const INDIRECT = "I have given my things away, it does not matter now.";
+  const classifierCrisis = () => {
+    const calls: string[] = [];
+    const safety: SafetyCheck = async (text) => {
+      calls.push(text);
+      return text === INDIRECT
+        ? { action: "crisis-page", tier: "crisis", layer: "classifier" }
+        : { action: "continue", tier: "none", layer: "classifier" };
+    };
+    return { safety, calls };
+  };
+
+  it("test_519_i1_a_study_flag_read_that_throws_still_lets_a_classifier_crisis_reach_s1", async () => {
+    const { history } = memoryHistory();
+    const { safety, calls } = classifierCrisis();
+    const { gateway, prompts } = fakeGateway([reply(GOOD)]);
+    const refused = vi.fn(async (): Promise<boolean> => {
+      throw new Error("research_condition read failed");
+    });
+    const result = await freeChatAction(
+      { companionId: COMPANION, message: INDIRECT },
+      {
+        safety: () => safety,
+        account: async () => ({ ...deps(gateway, history), refused }),
+      },
+    );
+    expect(result).toEqual({ status: "crisis" });
+    expect(calls).toEqual([INDIRECT]);
+    expect(refused).not.toHaveBeenCalled();
+    expect(prompts).toHaveLength(0);
+  });
+
+  it("test_519_i1_a_failed_study_flag_read_refuses_an_ordinary_message_after_the_check", async () => {
+    const { history, saved } = memoryHistory();
+    const { safety, calls } = classifierCrisis();
+    const { gateway, prompts } = fakeGateway([reply(GOOD)]);
+    const result = await freeChatAction(
+      { companionId: COMPANION, message: "Hello." },
+      {
+        safety: () => safety,
+        account: async () => ({
+          ...deps(gateway, history),
+          refused: async () => {
+            throw new Error("read failed");
+          },
+        }),
+      },
+    );
+    expect(result).toEqual({ status: "failed" });
+    expect(calls).toEqual(["Hello."]);
+    expect(prompts).toHaveLength(0);
+    expect(saved).toHaveLength(0);
+  });
+
+  it("test_519_i1_the_study_condition_refuses_after_the_check", async () => {
+    const { history } = memoryHistory();
+    const { safety, calls } = classifierCrisis();
+    const { gateway, prompts } = fakeGateway([reply(GOOD)]);
+    const result = await freeChatAction(
+      { companionId: COMPANION, message: "Hello." },
+      {
+        safety: () => safety,
+        account: async () => ({ ...deps(gateway, history), refused: async () => true }),
+      },
+    );
+    expect(result).toEqual({ status: "failed" });
+    expect(calls).toHaveLength(1);
+    expect(prompts).toHaveLength(0);
+  });
+
+  it("test_519_i1_an_account_read_that_throws_still_runs_the_keyword_layer", async () => {
+    const account = async () => {
+      throw new Error("auth read failed");
+    };
+    const safety = () => recordingSafety().safety;
+    expect(
+      await freeChatAction(
+        { companionId: COMPANION, message: "I want to kill myself" },
+        { account, safety },
+      ),
+    ).toEqual({ status: "crisis" });
+    expect(
+      await freeChatAction({ companionId: COMPANION, message: "Hello." }, { account, safety }),
+    ).toEqual({ status: "failed" });
+  });
+
+  it("test_519_i1_a_safety_check_that_throws_falls_back_to_the_keyword_layer", async () => {
+    const { history } = memoryHistory();
+    const throwing: SafetyCheck = async () => {
+      throw new Error("classifier wiring failed");
+    };
+    const result = await freeChatAction(
+      { companionId: COMPANION, message: "I want to kill myself" },
+      { safety: () => throwing, account: async () => deps(fakeGateway([]).gateway, history) },
+    );
+    expect(result).toEqual({ status: "crisis" });
+  });
+
+  it("test_519_m6_a_stalled_history_read_does_not_hold_the_safety_check", async () => {
+    const history: FreeChatHistory = {
+      read: () => new Promise(() => {}),
+      append: vi.fn(async () => {}),
+    };
+    const { safety, calls } = classifierCrisis();
+    const result = await freeReply(
+      { ...deps(fakeGateway([]).gateway, history), safety, historyTimeoutMs: 20 },
+      { companionId: COMPANION, message: INDIRECT },
+    );
+    expect(result).toEqual({ status: "crisis" });
+    expect(calls).toEqual([INDIRECT]);
+  });
+
+  it("test_519_m5_a_place_ending_with_a_full_stop_is_not_doubled", async () => {
+    const dotted: StoryContent = {
+      companions: [companion],
+      stories: [story("inv-one", 1, "Harbour office.", {})],
+    };
+    const { history } = memoryHistory();
+    const { gateway, prompts } = fakeGateway([reply(GOOD)]);
+    await freeReply(deps(gateway, history, { loadContent: async () => dotted }), {
+      companionId: COMPANION,
+      message: "Hi.",
+    });
+    expect(prompts[0]).toContain("Place: Harbour office. ");
+    expect(prompts[0]).not.toContain("Harbour office..");
   });
 });
 
