@@ -976,7 +976,7 @@ How (proposed for #114, DECISIONS RESEARCH-FLAG and STUDY-SESSION): the team set
 - Given I open the goal dialogue for the first time with a Companion, then he speaks first in at most three sentences and 45 words, from inside his situation, and ends with one question.
 - Given I have already created a Plan with this Companion, then his opening is one sentence that is only the question, picked from a pool of at least five authored fixed lines (FIXED-LINES, APP-TEXT) that does not repeat the previous one, and it does not say "welcome back" or mention any time.
 - Given the page, then the input looks like a chat composer, not a form with a label and a Continue button.
-- Given the input, then it offers "Just split it" for users who do not want to talk (US-GD-3).
+- Given the input, then it does not offer "Just split it"; that comes after the goal is sent (US-GD-3, JUST-SPLIT-AFTER-SEND).
 - Given I step back, then my text is kept.
 
 **Priority:** Must · **Area:** Goal start dialogue (NF7) · **Screens:** GD1 · **Depends on:** US-AI-1, US-SAF-1 · **Size:** M · **Source:** NF7v6 sections 2.1, 2.3 and 3; PROTO GD1
@@ -1000,7 +1000,7 @@ How (proposed for #114, DECISIONS RESEARCH-FLAG and STUDY-SESSION): the team set
 **Acceptance criteria**
 - ~~Given he asks for the time, then four quick replies show (30 min, 1 hour, 2 hours, Not sure) and I can also type a time; the field accepts only a time.~~ Superseded by TIME-SLIDER: given he asks for the time, then a slider from 1 minute to 3 hours and Not sure show, with no fixed example times; there is no 0 (SLIDER-RANGE).
 - Given I tap Not sure, then he chooses 30 minutes and gives one short reason without comforting me.
-- Given I tap Just split it at any point, then he does not ask more and the Plan is made for 30 minutes.
+- Given he has asked how long I have and I tap Just split it, then he does not ask more and the Plan is made for 30 minutes.
 - Given the time is set, then he acknowledges it in at most two sentences.
 - ~~The page has no time slider and no extra presets.~~ Superseded by TIME-SLIDER (2026-11-12): the time is set with a slider; there are no presets.
 

@@ -232,6 +232,7 @@ Yue answered the 19 questions that the specs clean-up (issue #295, pull request 
 | STEP-RANGE | 2026-11-17 | A Step is 1 to 1440 minutes. | Sets the maximum that STEP-EDIT left open. |
 | NO-ROUNDING | 2026-11-17 | The goal time is not rounded to 15 minutes. A new Step defaults to 15 minutes. | |
 | SLIDER-RANGE | 2026-11-17 | The time slider runs from 1 minute to 3 hours. There is no 0. | Refines TIME-SLIDER. |
+| JUST-SPLIT-AFTER-SEND | 2026-11-29 | "Just split it" is offered only after the goal is sent, on GD2 under the time slider. It is not on the opening screen (GD1). It skips the time question and splits with 30 minutes. Source: Yue, #539. | Replaces the GD1 shortcut of FR-START-4 and US-GD-3. |
 | TAP-SIZE | 2026-11-17 | The Move up and Move down buttons are at least 44 by 44 px. | Code follow-up, not part of the documentation change. Replaces the 44 by 35 px area of pull request #273. |
 | OFFLINE-RESUME | 2026-11-17 | Going back to a Step offline shows the failure screen with Retry. | Removes the R-OFF promise "You can still go back to your Step". |
 | PORTRAIT-SHEET | 2026-11-17 | Tapping his portrait on the focus page opens the "Who I am" sheet, as in prototype v4 F1-C. | Code follow-up. |

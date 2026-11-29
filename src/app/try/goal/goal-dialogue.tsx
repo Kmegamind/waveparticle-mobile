@@ -72,7 +72,7 @@ const DEFAULT_MINUTES = SLIDER_DEFAULT_MINUTES;
 /** A turn Try again can send again (#347). */
 type Retry =
   | { turn: "split"; request: TurnRequest }
-  | { turn: "goal"; text: string; justSplit: boolean }
+  | { turn: "goal"; text: string }
   | { turn: "time"; value: number; mode: TimeMode };
 
 function goalOf(request: TurnRequest): string {
@@ -271,7 +271,6 @@ export function GoalDialogue({
    */
   async function sendGoalTurn(
     text: string,
-    justSplit: boolean,
   ): Promise<{ token: string; minutes: number | null } | null> {
     setGoal(text);
     setGoalToken(null);
@@ -285,7 +284,7 @@ export function GoalDialogue({
     }
     if (outcome.status !== "turn") {
       // Lost on the network: Try again sends the same line again (#347). Refused: nothing to retry.
-      setRetry(outcome.status === "unreachable" ? { turn: "goal", text, justSplit } : null);
+      setRetry(outcome.status === "unreachable" ? { turn: "goal", text } : null);
       setPhase("failed");
       return null;
     }
@@ -304,7 +303,7 @@ export function GoalDialogue({
   /** Sends the goal turn and moves on to the time or the split question. */
   async function submitGoal(text: string) {
     setSending(true);
-    const accepted = await sendGoalTurn(text, false);
+    const accepted = await sendGoalTurn(text);
     setSending(false);
     if (accepted === null) return;
     setReaction(lines.reaction(classifyGoalShape(text)));
@@ -359,14 +358,9 @@ export function GoalDialogue({
     return goalToken;
   }
 
-  async function onJustSplit() {
+  /** Just split it on GD2: skips the time question and splits with 30 minutes (FLOW GD2). */
+  function onJustSplit() {
     if (sending) return;
-    if (phase === "goal") {
-      const accepted = acceptGoal();
-      if (accepted === null) return;
-      await justSplitFromGoal(accepted);
-      return;
-    }
     const token = answerToken();
     if (token === null) return;
     setMinutes(minutes ?? DEFAULT_MINUTES);
@@ -374,19 +368,6 @@ export function GoalDialogue({
     setSplitFiner(false);
     setCameFrom(phase);
     void requestSplit({ kind: "split", token, goal, splitFiner: null });
-  }
-
-  /** Just split it on GD1: the goal turn, then the split with no time (30 minutes). */
-  async function justSplitFromGoal(text: string) {
-    setSending(true);
-    const sent = await sendGoalTurn(text, true);
-    setSending(false);
-    if (sent === null) return;
-    setMinutes(sent.minutes ?? DEFAULT_MINUTES);
-    setJustSplit(true);
-    setSplitFiner(false);
-    setCameFrom("goal");
-    void requestSplit({ kind: "split", token: sent.token, goal: text, splitFiner: null });
   }
 
   function answerSplit(finer: boolean) {
@@ -407,7 +388,6 @@ export function GoalDialogue({
     }
     if (retry.turn === "split") void requestSplit(retry.request);
     else if (retry.turn === "time") void sendTime(retry.value, retry.mode);
-    else if (retry.justSplit) void justSplitFromGoal(retry.text);
     else void submitGoal(retry.text);
   }
 
@@ -596,8 +576,7 @@ export function GoalDialogue({
   const showSplitQuestion =
     !justSplit && (phase === "split" || (afterGoal && phase !== "time" && splitFiner !== null));
   const understood = timeMode === "understood";
-  // Just split it from the opening skips the time question entirely (#35 AC3).
-  const timeAsked = afterGoal && !(justSplit && cameFrom === "goal");
+  const timeAsked = afterGoal;
   // Prototype v4: no reaction when the time was read from the line, until Change asks again.
   const showTimeQuestion = timeAsked && Boolean(reaction) && (!understood || phase === "time");
 
@@ -743,9 +722,6 @@ export function GoalDialogue({
                 Write one line first
               </p>
             ) : null}
-            <button className="try-link try-link-centre" onClick={onJustSplit} type="button">
-              Just split it
-            </button>
           </>
         ) : null}
 
@@ -775,6 +751,9 @@ export function GoalDialogue({
               </output>
               <SendButton />
             </form>
+            <button className="try-link try-link-centre" onClick={onJustSplit} type="button">
+              Just split it
+            </button>
           </>
         ) : null}
 

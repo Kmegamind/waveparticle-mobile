@@ -23,6 +23,7 @@ test("#256 /goal still splits after 20 model calls when the limit is off", async
   await page.goto("/goal");
   await expect(page.locator('main.try-dialogue[data-ready="true"]')).toBeVisible();
   await page.getByLabel("Your goal").fill(goal);
+  await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just split it" }).click();
   await expect(page.getByRole("group", { name: "Your steps" })).toBeVisible();
 
