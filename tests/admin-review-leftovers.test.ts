@@ -89,7 +89,7 @@ describe("#311 leftovers: prompt versions made active outside the admin", () => 
       // #526: the stage 0 that waits for a story's switch-over.
       "20261211000000_story_switch_stage_zero.sql",
       // #519: the saved free chat.
-      "20261212000000_free_chat.sql",
+      "20261213000000_free_chat.sql",
     ]);
   });
 

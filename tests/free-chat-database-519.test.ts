@@ -11,11 +11,11 @@ import {
 import { RUNTIME_FEATURE_IDS } from "../scripts/ai-features/seed.mjs";
 import { attempt, lastRows, rows, storyDatabase } from "./support/story-database";
 
-// #519 (FREE-CHAT): the saved free chat (supabase/migrations/20261212000000_free_chat.sql), run in
+// #519 (FREE-CHAT): the saved free chat (supabase/migrations/20261213000000_free_chat.sql), run in
 // an in-memory Postgres with every migration, and the R-09 registry row SQL. Nothing here connects
 // to a real database. Every id and message is invented.
 
-const MIGRATION = "20261212000000_free_chat.sql";
+const MIGRATION = "20261213000000_free_chat.sql";
 const USER = { id: "00000000-0000-4000-8000-000000000519", email: "user@invented.test" };
 const OTHER = { id: "00000000-0000-4000-8000-0000000005b9", email: "other@invented.test" };
 

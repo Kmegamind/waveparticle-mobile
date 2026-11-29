@@ -813,7 +813,7 @@ function deleteOwnRows(dataset) {
   t.steps = t.steps.filter((row) => !goals.has(row.goal_id));
   t.goals = t.goals.filter((row) => row.user_id !== uid);
   t.profiles = t.profiles.filter((row) => row.user_id !== uid);
-  // #519: the free chat history goes with the account (20261212000000_free_chat.sql).
+  // #519: the free chat history goes with the account (20261213000000_free_chat.sql).
   t.free_chat_messages = (t.free_chat_messages ?? []).filter((row) => row.user_id !== uid);
   dataset.deleted = true;
 }
@@ -883,7 +883,7 @@ createServer(async (request, response) => {
       sessions: [],
       session_steps: [],
       session_lines: [],
-      // #519: the saved free chat (20261212000000_free_chat.sql).
+      // #519: the saved free chat (20261213000000_free_chat.sql).
       free_chat_messages: [],
     };
     for (const [name, rows] of Object.entries(body.tables ?? {})) tables[name] = rows;

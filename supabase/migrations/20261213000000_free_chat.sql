@@ -1,5 +1,6 @@
--- The free chat with a Companion (#519, FREE-CHAT, docs/decisions/0043). Run after
--- 20261211000000_story_switch_stage_zero.sql. It can be run again on a database that already has
+-- The free chat with a Companion (#519, FREE-CHAT, docs/decisions/0044). Run after
+-- 20261211000000_story_switch_stage_zero.sql (and after 20261212000000 when that number exists;
+-- they touch different objects). It can be run again on a database that already has
 -- it: the table and index are created only when missing, the policies are dropped and made again,
 -- and the function is replaced with the same one.
 --

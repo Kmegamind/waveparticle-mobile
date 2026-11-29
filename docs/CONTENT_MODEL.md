@@ -710,7 +710,7 @@ safety_events(
   latency_ms integer, user_action text, created_at timestamptz default now()
 )   -- proposed in the AI specification; no raw text is stored; wording and retention need legal review
 
-free_chat_messages(                          -- FREE-CHAT (#519), migration 20261212000000_free_chat.sql
+free_chat_messages(                          -- FREE-CHAT (#519), migration 20261213000000_free_chat.sql
   seq bigint generated always as identity primary key,   -- the order of the thread
   user_id uuid not null default auth.uid() references auth.users on delete cascade,
   companion_id text not null,                -- one thread per user and Companion

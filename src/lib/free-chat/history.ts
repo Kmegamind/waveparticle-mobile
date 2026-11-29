@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
  * The saved free chat (FREE-CHAT, #519): one thread per account and Companion, in
- * `public.free_chat_messages` (supabase/migrations/20261212000000_free_chat.sql). Row level
+ * `public.free_chat_messages` (supabase/migrations/20261213000000_free_chat.sql). Row level
  * security lets an account read and add only its own rows; the rows go with the account
  * (`delete_my_account`). Only messages that passed the safety layer and got his checked reply are
  * saved, both together; a crisis message or a failed reply saves nothing.
