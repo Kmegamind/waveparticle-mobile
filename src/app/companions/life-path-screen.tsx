@@ -9,6 +9,8 @@ import {
   playableCompanion,
 } from "@/lib/content/companion-access";
 import { getStoryContentForViewer } from "@/lib/content/repository";
+import { talkEntryShows } from "@/lib/free-chat/entry";
+import { freeChatHref } from "@/lib/free-chat/last-seen";
 import { createSupabaseProgressStore } from "@/lib/progress/supabase-progress";
 import { PERIOD_STATUS, lifePath } from "@/lib/summary/life-path";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -34,6 +36,8 @@ export async function LifePathScreen({ companionId }: { companionId: string }) {
   const companion = playableCompanion(content, companionId);
   if (!companion) notFound();
   const view = lifePath(content, progress, undefined, companion.id);
+  // FREE-CHAT (#519): after a finished Goal with him, while `free_reply` has an active version.
+  const talk = await talkEntryShows(client, content, progress, companion.id);
 
   return (
     <main className="app-screen life-path">
@@ -55,6 +59,11 @@ export async function LifePathScreen({ companionId }: { companionId: string }) {
             <p className="life-tags">{companion.tags}</p>
           </div>
         </header>
+        {talk ? (
+          <Link className="button-tinted button-small life-talk" href={freeChatHref(companion.id)}>
+            Talk with him
+          </Link>
+        ) : null}
       </div>
       {isPublicCompanion(companion) ? null : <p className="try-caption">{PREVIEW_NOTE}</p>}
       <p className="try-caption">Period names are a {PERIOD_STATUS}.</p>

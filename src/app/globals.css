@@ -1781,6 +1781,38 @@ button.focus-avatar:focus-visible {
   padding-inline: 0;
 }
 
+/* FREE-CHAT (issue 519, prototype .rhead): ‹ Back, then "Last seen: <place>" as an overline that
+   stays on one line with an ellipsis, so the header keeps the height of the R1-C header. */
+.free-header {
+  align-items: center;
+  display: flex;
+  gap: var(--space-control-gap);
+  justify-content: space-between;
+  min-height: var(--target);
+  padding: 0 calc(var(--space-screen-inline) + env(safe-area-inset-right)) 0
+    calc(var(--space-screen-inline) + env(safe-area-inset-left));
+}
+
+.free-header .free-back {
+  flex: none;
+  padding-inline: 0;
+  text-decoration: none;
+}
+
+.free-last-seen {
+  color: var(--ink-2);
+  font-family: var(--type-shell);
+  font-size: var(--text-overline-size);
+  font-weight: 700;
+  letter-spacing: var(--overline-tracking);
+  margin: 0;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .rest-status {
   color: var(--ink-2);
   font-family: var(--type-shell);
@@ -2005,6 +2037,12 @@ button.focus-avatar:focus-visible {
   justify-self: stretch;
 }
 
+/* FREE-CHAT (issue 519): "Talk with him" between Next and Home (prototype btn s, full width). */
+.end-actions .end-talk {
+  justify-self: stretch;
+  text-decoration: none;
+}
+
 /* Life Path CPAGE of prototype v4 (issues 258 and 272): a sticky header, then named periods on a
    timeline. State is carried by the node's shape and a name, never by colour alone. */
 .life-path {
@@ -2040,6 +2078,12 @@ button.focus-avatar:focus-visible {
   align-items: center;
   display: flex;
   gap: var(--space-button-before);
+}
+
+/* FREE-CHAT (issue 519): the fixed "Talk with him" entry under the header (prototype btn s sm). */
+.life-talk {
+  justify-self: start;
+  text-decoration: none;
 }
 
 .life-portrait {

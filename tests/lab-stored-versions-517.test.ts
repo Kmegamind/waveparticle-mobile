@@ -155,7 +155,9 @@ describe("#517 AC4 Blind and the per-side answers still hold with stored version
 
 describe("#517 AC4 call inputs: the rest of a runtime call's input, beside the sample", () => {
   it("test_517_ac4_every_one_of_the_six_keys_has_its_call_inputs", () => {
-    expect(Object.keys(LAB_CALL_INPUTS).sort()).toEqual([...SIX].sort());
+    // #519 adds the free chat reply (free_reply), with the person's message as its call input.
+    expect(Object.keys(LAB_CALL_INPUTS).sort()).toEqual([...SIX, "free_reply"].sort());
+    expect(LAB_CALL_INPUTS.free_reply.map((field) => field.name)).toEqual(["userMessage"]);
     expect(LAB_CALL_INPUTS.rest_reply_review.map((field) => field.name)).toEqual([
       "userMessage",
       "draft",

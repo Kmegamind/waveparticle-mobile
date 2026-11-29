@@ -503,6 +503,7 @@ Card count of a step: n, the cards it receives, at least 1 and no upper limit; n
 | His message on the rest page (snag) | Live, in two calls (C1, F1, PAUSE-3, PAUSE-TWO-CALLS), from the story's scene table (SCENE-PER-STORY) and the category and prop chosen by code; receives the pause number | Failure message with Retry |
 | Return pop-up text | Live (T6, R1) | Failure message with Retry |
 | Rest chat reply | Live, in two calls (REST-TWO-CALLS), ending at round 10 of a Pause (REST-ROUND-10: the `rest_reply` call for the tenth reply gets one added instruction, his work is going to fail; then he stops replying; reverses R2): `rest_reply` writes it, then `rest_reply_review` reads it as `{{draft}}` and returns it unchanged or rewritten; one call only while `rest_reply_review` has no active version. The reply shown passes the spoiler check (CHAT-SPOILER-CHECK), where a later word the user typed himself does not fail it (CHAT-USER-WORD), and every line check of a rest reply; no label for the user's message (CHAT-NO-LABEL) | Call two failed, timed out or failed a check: call one's reply. Call one failed: failure message with Retry |
+| Free chat reply (FREE-CHAT) | Live, one call, the runtime prompt `free_reply` (written by the story-pipeline session, published by the owner; while it has no active version the free chat is hidden). Inputs: his Last seen story (who he is, the place, its goal sentence), his stories up to it, whether it is his last story, the last six saved messages and the user's message. The reply passes every line check of a rest reply and CHAT-USER-WORD; the spoiler check runs against the stories after his Last seen story (their spoiler words of every part and their scene's later words), and the Last seen story's forbidden terms apply. No round limit and no counter. The safety layer runs on the user's message first | Generated again within the time limit, then the failure message with Retry; nothing is saved |
 | Story goal, where-now | Authored from the story database | None needed |
 | Safety response | Code plus a small classifier (A5b); system voice | Keyword layer alone if the classifier fails |
 
@@ -708,6 +709,17 @@ safety_events(
   layer text, classifier_version text,
   latency_ms integer, user_action text, created_at timestamptz default now()
 )   -- proposed in the AI specification; no raw text is stored; wording and retention need legal review
+
+free_chat_messages(                          -- FREE-CHAT (#519), migration 20261212000000_free_chat.sql
+  seq bigint generated always as identity primary key,   -- the order of the thread
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  companion_id text not null,                -- one thread per user and Companion
+  sender text not null check (sender in ('you','him')),
+  body text not null check (char_length(body) between 1 and 2000),
+  created_at timestamptz not null default now()
+)
+-- row level security: select and insert of the account's own rows only (user_id = auth.uid());
+-- no update or delete policy; delete_my_account() deletes the rows with the account
 ```
 
 Notes for the schema:
@@ -716,6 +728,7 @@ Notes for the schema:
 - Pause messages and return pop-ups are `session_lines` rows (`pause_message` and `return_popup`). There is no pause table and no return-event table.
 - The session record page (2.15) reads from `sessions`, `goals` and `session_steps`; it needs no table.
 - Rest chat messages are not given a table; whether to store them is not decided. Only the round count of each Pause is stored (`private.rest_rounds`, REST-ROUND-10), with no message text.
+- Free chat messages are stored (`free_chat_messages`, FREE-CHAT): the user's message and his reply are written together, in that order, only after his reply passed its checks. A message that opened S1 and a failed reply write nothing. The thread is read back when FREE-CHAT opens (the newest 200 messages), so it survives a reload and a sign-in on another device.
 - Story progress for a Companion is the completed sessions grouped by `companion_id` and `story_id`. A `restarted` session does not count. There is no progress table. All 26 stories are shown on the Life Path (Decided, D4).
 - Content ids are text so that the JSON ids can be used unchanged.
 

@@ -34,6 +34,9 @@ export const LAB_CALL_INPUTS: Record<string, CallInputField[]> = {
     PERSON_WROTE,
     { name: "draft", label: "Draft (call one's reply)", kind: "text" },
   ],
+  // #519 (FREE-CHAT): the free chat reply; the place, his stories so far and the history stay
+  // empty in the lab.
+  free_reply: [PERSON_WROTE],
   stuck_story: [PAUSE_NUMBER],
   pause_predicament: [
     PAUSE_NUMBER,

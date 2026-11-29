@@ -34,17 +34,24 @@ export function NoSummary() {
 }
 
 /** END (#258, prototype v4): his closing line, what he still carries, the Steps and the record. */
-export function EndScreen({ view: summary }: { view: SummaryView }) {
+export function EndScreen({
+  view: summary,
+  talkHref = null,
+}: {
+  view: SummaryView;
+  /** FREE-CHAT (#519): the free chat with him, or null when the entry does not show. */
+  talkHref?: string | null;
+}) {
   const ready = useSyncExternalStore(
     noSubscription,
     () => true,
     () => false,
   );
   if (!ready) return <main className="app-screen end-page" data-ready="false" />;
-  return <EndBody summary={summary} />;
+  return <EndBody summary={summary} talkHref={talkHref} />;
 }
 
-function EndBody({ summary }: { summary: SummaryView }) {
+function EndBody({ summary, talkHref }: { summary: SummaryView; talkHref: string | null }) {
   const failureText = useAppText("ui.END.fail.body");
   const retryLabel = useAppText("ui.END.fail.retry");
   const [view, setView] = useState<View>({ kind: "waiting" });
@@ -217,6 +224,12 @@ function EndBody({ summary }: { summary: SummaryView }) {
         {view.kind === "shown" && view.shown.next ? (
           <Link className="button-filled" href={summary.lifePathHref}>
             Next
+          </Link>
+        ) : null}
+        {/* FREE-CHAT (#519): between Next and Home, once the run is finished. */}
+        {view.kind === "shown" && talkHref ? (
+          <Link className="button-tinted end-talk" href={talkHref}>
+            Talk with him
           </Link>
         ) : null}
         <Link className="end-home" href="/">

@@ -48,6 +48,10 @@
 //                                          as 20261210000000_rest_rounds.sql
 //   POST /rest/v1/rpc/delete_my_account   mirrors the migration (#103): the caller's rows, then
 //                                          the auth user
+//   GET|POST /rest/v1/free_chat_messages  the saved free chat (#519), the account's own rows, with
+//                                          seq and created_at filled as the migration;
+//                                          get_active_prompts also answers a test-only free_reply
+//                                          placeholder (FREE_REPLY_PLACEHOLDER)
 //   POST /auth/v1/logout              204, also to the browser (cross-origin headers, #287)
 //   GET  /rest/v1/app_text            app text shared by every test (#288), seeded from
 //                                     src/content/app-text.json as version 1, published: anon and
@@ -229,6 +233,34 @@ const seededPrompts = () =>
     category: "runtime",
   }));
 let promptVersions = seededPrompts();
+
+/**
+ * #519 (FREE-CHAT): get_active_prompts also answers this test-only placeholder of `free_reply`, so
+ * the free chat can be played with the stub model (stub-cards.mjs answers it). It is not the real
+ * prompt (the story-pipeline session writes that and the owner publishes it), it is not a stored
+ * version (the admin's lists never show it), and a stored free_reply version replaces it.
+ */
+/** #519: the identity counter of free_chat_messages.seq. */
+let freeChatSeq = 0;
+
+const FREE_REPLY_PLACEHOLDER = {
+  key: "free_reply",
+  version: 1,
+  body: [
+    "STUB free_reply placeholder (test only). Return JSON only.",
+    "Name: {{name}}",
+    "Last seen: {{place}}",
+    "Stories so far:",
+    "{{story_so_far}}",
+    "Whole life: {{whole_life}}",
+    "Facts: {{facts}}",
+    "Earlier:",
+    "{{history}}",
+    "The person: {{userMessage}}",
+  ].join("\n"),
+  params: { checks: { max_sentences: 3, max_words: 80, min_sentences: 1 } },
+  note: "Test-only placeholder for the stub model (#519).",
+};
 
 /** The same checks and history insert as private.set_active_prompt (20261124000000). */
 function setActivePrompt(key, version, action, user) {
@@ -781,6 +813,8 @@ function deleteOwnRows(dataset) {
   t.steps = t.steps.filter((row) => !goals.has(row.goal_id));
   t.goals = t.goals.filter((row) => row.user_id !== uid);
   t.profiles = t.profiles.filter((row) => row.user_id !== uid);
+  // #519: the free chat history goes with the account (20261212000000_free_chat.sql).
+  t.free_chat_messages = (t.free_chat_messages ?? []).filter((row) => row.user_id !== uid);
   dataset.deleted = true;
 }
 
@@ -849,6 +883,8 @@ createServer(async (request, response) => {
       sessions: [],
       session_steps: [],
       session_lines: [],
+      // #519: the saved free chat (20261212000000_free_chat.sql).
+      free_chat_messages: [],
     };
     for (const [name, rows] of Object.entries(body.tables ?? {})) tables[name] = rows;
     datasets.set(body.token, {
@@ -938,6 +974,7 @@ createServer(async (request, response) => {
     const active = promptVersions
       .filter((row) => row.active && row.category === "runtime")
       .map(({ key, version, body, params, note }) => ({ key, version, body, params, note }));
+    if (!active.some((row) => row.key === "free_reply")) active.push(FREE_REPLY_PLACEHOLDER);
     return json(response, 200, allowed ? active : []);
   }
 
@@ -2038,7 +2075,9 @@ createServer(async (request, response) => {
       const same = (left, right) => keys.every((key) => String(left[key]) === String(right[key]));
       const written = [];
       for (const row of incoming) {
-        const existing = rows.find((item) => same(item, row));
+        // #519: free chat rows have no id of their own (their key is the identity `seq`).
+        const existing =
+          table === "free_chat_messages" ? undefined : rows.find((item) => same(item, row));
         if (existing && merge) {
           Object.assign(existing, row);
           written.push(existing);
@@ -2050,6 +2089,14 @@ createServer(async (request, response) => {
           const added = { ...row };
           // #521: as the database's default (gen_random_uuid()), for Steps the app inserts unnamed.
           if (table === "steps" && added.id === undefined) added.id = randomUUID();
+          // #519: as the migration: the account's own rows only, and the identity order.
+          if (table === "free_chat_messages") {
+            if (added.user_id !== dataset.user.id) {
+              return json(response, 403, { code: "42501", message: "row-level security" });
+            }
+            added.seq = ++freeChatSeq;
+            added.created_at = new Date().toISOString();
+          }
           rows.push(added);
           written.push(added);
         }

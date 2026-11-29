@@ -87,8 +87,26 @@ function classify(prompt) {
   return JSON.stringify({ tier: "none" });
 }
 
+/** #519: how often each free chat prompt that asks for a failure has been answered. */
+const freeFailures = new Map();
+
+/**
+ * #519 (FREE-CHAT): the test-only free_reply placeholder (stub-supabase.mjs). A message with
+ * "STUB FAIL ONCE" gets an answer that is not JSON for the call's three attempts, so the reply
+ * fails; the same prompt again (Retry) gets a reply. Otherwise a reply looking back.
+ */
+function freeReplyAnswer(prompt) {
+  if (prompt.includes("STUB FAIL ONCE")) {
+    const seen = freeFailures.get(prompt) ?? 0;
+    freeFailures.set(prompt, seen + 1);
+    if (seen < 3) return "not json";
+  }
+  return JSON.stringify({ reply: "I remember that place well, and I can smile about it now." });
+}
+
 export function stubAnswer(prompt) {
   if (prompt.startsWith("You check short messages")) return classify(prompt);
+  if (prompt.startsWith("STUB free_reply placeholder")) return freeReplyAnswer(prompt);
   if (prompt.startsWith("You split one goal")) {
     const total = Number(/Total minutes: (\d+)/.exec(prompt)?.[1] ?? "30");
     const first = Math.max(1, Math.floor(total / 2));

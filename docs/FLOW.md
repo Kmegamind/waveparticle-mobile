@@ -22,6 +22,7 @@ Some screen names below name a state of a page rather than a separate page. For 
 | COMP | Companions | Companions (tab) |
 | CPAGE | Oppenheimer, Life Path | Companions (child page) |
 | CPAGE-S | A Companion with one story | Companions (child page) |
+| FREE-CHAT | Free chat with the Companion | Companions (child page, no tab bar) |
 | GD1 | Goal dialogue, opening | Goal dialogue |
 | GD2 | Goal dialogue, he reacts and asks how long | Goal dialogue |
 | GD3 | Goal dialogue, split it finer | Goal dialogue |
@@ -80,7 +81,7 @@ Some screen names below name a state of a page rather than a separate page. For 
 
 ### 3.2 Tab bar
 
-The tab bar has four items: **Home**, **Goals**, **Companions**, **Me**. It appears where prototype version 4 shows it (decided by Yue on 2026-11-13): the Home states, G1, G5, G5-D and G6, COMP, CPAGE (the Life Path, also CPAGE-M), CPAGE-S, ME, the Signals sub-page, ME-CAL, and the session record ME-REC. It does not appear on the sign-in and account pages, on account deletion, on goal detail pages (G4), in the goal dialogue, on the focus or rest pages, on S1, or on END. Sheets sit over a page and keep it and its tab bar visible but inactive. The per-screen table read from the prototype is in `docs/superpowers/specs/2026-11-12-shared-v4-styles-design.md` ("Where the tab bar shows").
+The tab bar has four items: **Home**, **Goals**, **Companions**, **Me**. It appears where prototype version 4 shows it (decided by Yue on 2026-11-13): the Home states, G1, G5, G5-D and G6, COMP, CPAGE (the Life Path, also CPAGE-M), CPAGE-S, ME, the Signals sub-page, ME-CAL, and the session record ME-REC. It does not appear on the sign-in and account pages, on account deletion, on goal detail pages (G4), in the goal dialogue, on the focus or rest pages, on FREE-CHAT, on S1, or on END. Sheets sit over a page and keep it and its tab bar visible but inactive. The per-screen table read from the prototype is in `docs/superpowers/specs/2026-11-12-shared-v4-styles-design.md` ("Where the tab bar shows").
 
 The last tab used inside Goals (in progress, on hold, done, history) is remembered. Tab items carry no badges and no counts.
 
@@ -179,6 +180,7 @@ Cards of the next Step that the user has already seen stay read and are not rewr
 | **‹** (top left arrow) | Goal dialogue, CPAGE, goal detail, and other pushed pages | The previous screen of the same flow. Typed text is kept. Accessible name says where, for example "Back to Goals". |
 | **Back** (header) | R1 family | The focus page with F-RET over it (see section 3.6). |
 | **Home** (link) | R1 family | Home (see section 3.6). |
+| **‹ Back** (header) | FREE-CHAT | The screen that opened it: CPAGE, CPAGE-S or END. |
 | **Close** | Sheets: HOME-MENU, HOME-3B, F1-C, G2b, G3 | The screen that opened the sheet. |
 | **Back to my Goal** | S1 | The screen that triggered S1, with the text field emptied. |
 
@@ -292,8 +294,10 @@ Each entry gives: **Frame** (page, sheet or state), **Purpose**, **Shows**, **Ca
   - The stored past-tense and present-tense lines are not fixed; they wait for Yue's inner-thoughts framework. Today (main) the rows show the story's goal sentence; nothing new is built until the framework exists (STORY-LINES-LATER).
   - The other stories of the path: all 26 chapters are shown with their titles, grouped under named periods, with no dates or ages (PERIODS, DATES-ADMIN-ONLY). Chapters ahead of the current one are visible but not tappable, play is in order, and none is marked locked or "coming soon".
   - New users start at chapter 1. No marker of any kind is shown for scenes or key moments on the rows or on the current card. No totals, future dates or source labels.
+  - A fixed **Talk with him** entry (a small secondary button) under the header, once the user has finished at least one Goal with this Companion and only while the prompt `free_reply` has an active version; never for a Companion without story data (FREE-CHAT).
 - **Can do and leads to:**
   - **Begin** opens GD1.
+  - **Talk with him** opens FREE-CHAT.
   - A finished row opens the record of that story (a screen that is not in this set; Open questions, item 9).
   - **‹** returns to COMP.
 - **System back:** same as ‹, which goes to COMP.
@@ -303,10 +307,19 @@ Each entry gives: **Frame** (page, sheet or state), **Purpose**, **Shows**, **Ca
 
 - **Frame:** child page of Companions, with the tab bar (section 3.2).
 - **Purpose:** introduce a Companion that has one climactic story and no path.
-- **Shows:** the Companion's portrait, name and tags, and one card with "One story" and a first-person story line. No path and no progress count.
-- **Can do and leads to:** **Begin** opens GD1. **‹** returns to COMP.
+- **Shows:** the Companion's portrait, name and tags, and one card with "One story" and a first-person story line. No path and no progress count. The same fixed **Talk with him** entry as on CPAGE, under the same rule (FREE-CHAT).
+- **Can do and leads to:** **Begin** opens GD1. **Talk with him** opens FREE-CHAT. **‹** returns to COMP.
 - **System back:** same as ‹.
-- **States:** not yet specified. Whether this screen exists at all is an open conflict (Open questions, item 7).
+- **States:** not yet specified. Whether this screen exists at all is an open conflict (Open questions, item 7). In the app today a Companion with stories opens his Life Path (CPAGE), so the entry is there.
+
+#### FREE-CHAT · Free chat with the Companion
+
+- **Frame:** a child page in the session skin with the look of R1-C, no tab bar. Header: **‹ Back** on the left and "Last seen: <place>" as an overline on one line; a long place ends with an ellipsis and the full text is in the title attribute, so the header keeps the height of the R1-C header.
+- **Purpose:** one free chat with the Companion per user, outside the session (FREE-CHAT).
+- **Shows:** the place of the furthest story the user has begun (a Goal with a plan for it) or finished; a story that only shows Begin does not count. What he knows follows that story; after his last story he knows his whole life. The saved conversation is shown when the screen opens, with no divider between earlier and new messages. His replies are on slips, the user's messages in bubbles, as on R1-C. On the first visit the thread is empty and he does not write first. No chapter number, "he remembers up to" text, mood label, message limit or counter. The event is over and he speaks looking back; the mood is only in his tone.
+- **Can do and leads to:** send a message; **‹ Back** returns to the screen that opened it (CPAGE, CPAGE-S or END).
+- **System back:** same as ‹ Back.
+- **States:** every message passes the safety layer (keyword check, then the classifier) before any model call or save; crisis text opens S1 and is not kept. His reply is written live (prompt `free_reply`) and passes the rest chat checks, with the spoiler check against the stories after his Last seen story; a failing reply is generated again within the time limit, then the failure message with **Retry** (NO-BACKUP, FAIL-SCREEN), and nothing is saved until a reply passes. If the saved history cannot be read, the failure message with **Retry** is shown and there is no text box. Silent safeguards limit the length of a message and the history sent to the AI. The page is not found while the entry would not show.
 
 ### 4.3 Goal dialogue
 
@@ -557,7 +570,7 @@ The dialogue has at most three turns, in this order: the goal, the time, and whe
 - **Frame:** full page, no tab bar, no ‹. It is a destination.
 - **Purpose:** close the session with his last line and the user's finished Steps.
 - **Shows:** his closing line, one thing he leaves hanging that is about himself, and the user's Steps as a plain list. The closing line is made ahead with the story's cards, published with them and read by a person afterwards (CLOSING-AHEAD, PUBLISH-FIRST); it passes the spoiler check and the banned style words check before publishing (LEAK-BY-PART, SAFETY-PREMADE); if it cannot be loaded, the failure screen with **Retry** is shown (CLOSING-FAIL); it is 1 to 3 sentences and at most 45 words (LEN-CARD), and tells what happened to him that day and how he feels about it, without counting the user's pauses or judging the user (END-TONE). A one-time Goal has moved to Done automatically. There is no list of merged key moments (NO-MERGED-MOMENTS). No percentage, badge, score, total time, "3/3" or "Keep going!". The toast "Step done" with Undo is shown on arrival (section 3.9).
-- **Can do and leads to:** **Next** opens CPAGE with the next story current. It is offered only to the first finisher of a story. **Home** opens Home. **Undo** returns to the last Step.
+- **Can do and leads to:** **Next** opens CPAGE with the next story current. It is offered only to the first finisher of a story. **Talk with him** (a secondary button between Next and Home, under the rule of the CPAGE entry, once the run is finished) opens FREE-CHAT, whose ‹ Back returns to this summary (FREE-CHAT). **Home** opens Home. **Undo** returns to the last Step.
 - **System back:** goes to Home.
 - **States:** a user who finishes a story that was already played, or when nothing further is playable, sees **Home** only. If the closing line cannot be shown, no other text stands in: the failure screen with **Retry** is shown (NO-BACKUP, FAIL-SCREEN, CLOSING-FAIL). The summary has no clock.
 
@@ -723,7 +736,7 @@ Also removed, not as screens but as rules: the 24-hour limit on resuming, the ca
 |---|---|---|
 | PICK | A goal picker sheet between Begin and the dialogue. Deferred in the story-map specification. | 8 |
 | LPH | The record of a finished story, opened from finished rows on CPAGE. | 9 |
-| S6 | The end of the path, shown after the last story. His one line must exist; its prompt is designed later. Finishing all stories also unlocks a long-term chat with the Companion. Both are pending (END-LINE-PENDING). | 9 |
+| S6 | The end of the path, shown after the last story. His one line must exist; its prompt is designed later; it is pending (END-LINE-PENDING). The long-term chat it was to unlock is now the free chat, open after one finished Goal (FREE-CHAT). | 9 |
 | Signals page | Sub-page of Me for the four signal settings. Decided, not yet drawn. | 12 |
 | Sign-in, sign-up, account deletion | Needed because an account is required at first open and Goal and Step text is stored on the server tied to the account. | 13 |
 | GD1-R | The shorter opening for returning users, described here as a variant of GD1. | 5 |
@@ -767,7 +780,7 @@ Each item names the files that disagree or leave the point open. File names are 
 6. **Where ‹ on GD1 leads.** `NF7_v6_goal-dialogue-spec` (section 5) says Companions; the prototype goes to CPAGE or to Home if a Goal is in progress.
 7. **CPAGE and CPAGE-S.** `StoryMap_Feature_Docs/STORYMAP_03_ux-functional-spec` says the seven single-story Companions skip CPAGE (Enter opens GD1) and that CPAGE has no tab bar; the prototype and the screen set include CPAGE-S. The tab bar part is decided: it shows on CPAGE and CPAGE-S, as in the prototype (section 3.2). The same file says system back on the Life Path goes to Home in one table and to COMP in another.
 8. **Begin with several Goals.** The goal picker (PICK) is deferred, so Begin always opens GD1. `Goals_Feature_Docs/GOALS_03_ux-functional-spec` (section 6.5) and `STORYMAP_03_ux-functional-spec` (section 5) leave open what happens when the current story already has an open Step plan for a Goal.
-9. **Finished rows, LPH, S6, END record.** Finished rows should open a record screen (LPH) that is not in this set. S6 is not in the set; its line and the long-term chat it unlocks are pending (END-LINE-PENDING). `STORYMAP_03_ux-functional-spec` leaves "Your record" on END, and his pending thing card, undecided.
+9. **Finished rows, LPH, S6, END record.** Finished rows should open a record screen (LPH) that is not in this set. S6 is not in the set; its line is pending (END-LINE-PENDING); the long-term chat became the free chat (FREE-CHAT). `STORYMAP_03_ux-functional-spec` leaves "Your record" on END, and his pending thing card, undecided.
 10. **Plan editing.** Decided: no maximum number of Steps, full editing, a short title and a description of one or two sentences per Step, the plan matches the time given, move up and down buttons, and minutes edited with −5 / +5 and a typed whole number from 1 to 1440 (STEP-EDIT, STEP-RANGE, issue #249); a new Step defaults to 15 minutes (NO-ROUNDING); the move buttons are at least 44 by 44 px (TAP-SIZE). ~~Not decided: the real AI planning prompt, which must replace the placeholder in `docs/ai/AI_01` (P1).~~ Decided 2026-11-24: the owner's planning prompt in `docs/ai/AI_01` section 4 (PLAN-PROMPT, P1 closed).
 11. **Session record.** Decided: a record page opened from Me, History. This document also opens it from G6 and G4 rows. Not decided: whether those entries are wanted, and whether the record is kept at the Step and shown at the day. Files: `PRDs_MomTest/NF1_v2_research-and-changes`, `GOALS_03_ux-functional-spec`.
 12. **Signals sub-page.** Decided as a sub-page of Me, but no screen is drawn. Whether vibration and lock-screen notifications work on iPhone is for engineering to check. File: `NF6_v7_research-and-changes` (section 9).

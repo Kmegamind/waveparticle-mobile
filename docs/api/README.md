@@ -23,6 +23,7 @@ The public code interfaces today are listed below, one file per interface in thi
 - [supabase/migrations/20261114120000_delete_my_account.sql](delete-my-account-function.md): `public.delete_my_account()`, `security definer` with an empty search path, deletes only `auth.uid()`'s rows from the six tables and then the `auth.users` row; executable by `authenticated` only.
 - [src/app/end/actions.ts](end-actions.md): server action `finishRunAction({ sessionId })` for `/end`.
 - [src/lib/prototype/focus-cards.ts](focus-cards.md): server-only `cardsForStep({ storyId?, index, planMinutes, earlierCards }, gateway)` (#254: the chosen story's facts and inputs; a missing `storyId` is chapter 8, and an unknown one makes…
+- [Free chat with a Companion (FREE-CHAT, #519)](free-chat.md): `src/lib/free-chat/` (server code, except the types), the page `/companions/<id>/talk` and its server action.
 - [src/lib/goal-dialogue/](goal-dialogue-turns.md): `src/lib/goal-dialogue/turns.ts`: `takeTurn(request, deps)` counts and checks one turn of the goal dialogue on the server (#31, `docs/decisions/0026`).
 - [src/lib/prototype/goal-lines.ts](goal-lines.md): his draft dialogue lines (READ-STATUS: written), `pickReturningOpening(previous)`, `classifyGoalShape(goal)` and `reactionFor(shape)`.
 - [src/lib/prototype/goal-time.ts](goal-time.md): `parseTypedTime(text)` (5 to 300 minutes, rounded to 15, otherwise `null`), `findTimeInGoal(goal)` (GOAL-TIME; whole minutes as written, NO-ROUNDING; a duration that describes the thing, such as "a 2…
