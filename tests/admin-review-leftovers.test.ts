@@ -86,6 +86,8 @@ describe("#311 leftovers: prompt versions made active outside the admin", () => 
       "20261208000000_companion_preview.sql",
       // #518: the rest chat's round count.
       "20261210000000_rest_rounds.sql",
+      // #526: the stage 0 that waits for a story's switch-over.
+      "20261211000000_story_switch_stage_zero.sql",
     ]);
   });
 
