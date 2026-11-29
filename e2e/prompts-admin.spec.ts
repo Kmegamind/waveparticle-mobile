@@ -60,8 +60,8 @@ test("test_308_ac1_lists_the_eight_prompts_with_v1_active_and_settings", async (
   ]);
   const row = (key: string) =>
     list.getByRole("row").filter({ has: page.getByRole("link", { name: key, exact: true }) });
-  // #56 added `pause_predicament`, call two of the pause message; #117 the safety classifier.
-  await expect(list.locator("tbody").getByRole("row")).toHaveCount(9);
+  // #56 added `pause_predicament`, call two of the pause message; #117 the safety classifier; #524 the optional rest_reply_review.
+  await expect(list.locator("tbody").getByRole("row")).toHaveCount(10);
   await expect(row("pause_predicament")).toHaveCount(1);
   await expect(row("safety_classifier")).toHaveCount(1);
   const rest = row(KEY);
