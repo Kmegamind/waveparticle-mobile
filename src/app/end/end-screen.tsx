@@ -18,7 +18,7 @@ const currentTime = () => Date.now();
 
 type View =
   | { kind: "waiting" }
-  | { kind: "shown"; shown: FinishShown }
+  | { kind: "shown"; shown: FinishShown; talk?: boolean }
   | { kind: "failed" }
   | { kind: "none" };
 
@@ -129,8 +129,11 @@ function EndBody({ summary, talkHref }: { summary: SummaryView; talkHref: string
     arrival.current = finished;
     finished.then((outcome) => {
       requested.current = false;
-      if (outcome.status === "ok") setView({ kind: "shown", shown: outcome.shown });
-      else if (outcome.status === "failed") setView({ kind: "failed" });
+      if (outcome.status === "ok") {
+        // #519 (M-4): "Talk with him" only when the server holds the finished Goal.
+        const talk = "talk" in outcome && outcome.talk === true;
+        setView({ kind: "shown", shown: outcome.shown, talk });
+      } else if (outcome.status === "failed") setView({ kind: "failed" });
       else setView({ kind: "none" });
     });
   }, [storageKey, summary.sessionId, view.kind]);
@@ -226,8 +229,8 @@ function EndBody({ summary, talkHref }: { summary: SummaryView; talkHref: string
             Next
           </Link>
         ) : null}
-        {/* FREE-CHAT (#519): between Next and Home, once the run is finished. */}
-        {view.kind === "shown" && talkHref ? (
+        {/* FREE-CHAT (#519): between Next and Home, once the server holds the finished run. */}
+        {view.kind === "shown" && view.talk && talkHref ? (
           <Link className="button-tinted end-talk" href={talkHref}>
             Talk with him
           </Link>
