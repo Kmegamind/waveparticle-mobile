@@ -25,7 +25,7 @@ import type { RunWriter } from "./run-writer";
  * line he still carries to that same session, once. No backup line is ever returned (NO-BACKUP),
  * and no text the user wrote reaches the model. #527: when the story has a published made-ahead
  * closing line (CLOSING-AHEAD, PUBLISH-FIRST), END stores and shows that line instead, with no
- * model call.
+ * model call, and (#544, CARRY-ON-END) the story's published carry line with it when one exists.
  *
  * #521: any Companion. A session counts only when its story is in the content the server passes
  * (scoped to the viewer, `contentForViewer`) and the story belongs to the session's Companion, so
@@ -225,13 +225,33 @@ export async function finishAccountRun(raw: unknown, deps: Deps): Promise<Finish
 
   // #527 (CLOSING-AHEAD): a story with a published made-ahead closing line shows that line, with
   // no model call. It is stored on the session as a live line is, so a reload, the record and the
-  // Life Path show it too. No carried line goes with it: where the made-ahead carry line is shown
-  // is not decided yet (STORY-LINES-LATER), so END shows the closing line alone.
-  const madeAhead = storyById(content, session.storyId).closingLine?.trim();
+  // Life Path show it too. #544 (CARRY-ON-END): the story's published carry line goes with it,
+  // stored as the session's carried line exactly as a live one (so Home, the record and a reload
+  // read it the same way). A story without a published carry line shows the closing line alone,
+  // with no model call for the carry line.
+  const story = storyById(content, session.storyId);
+  const madeAhead = story.closingLine?.trim();
   if (madeAhead) {
+    const carry = story.carryLine?.trim() ?? "";
     try {
       const claim = await deps.writer.claimClosingLine(sessionId, madeAhead);
-      if (claim === "taken") return await waitForOtherTab(content, sessionId, deps, false);
+      if (claim === "taken") {
+        return await waitForOtherTab(content, sessionId, deps, carry !== "");
+      }
+      if (carry) {
+        await deps.writer.insertClosingLine(sessionId, {
+          id: closingRowId(sessionId),
+          sessionStepId: null,
+          seq: 0,
+          kind: "closing",
+          cardId: null,
+          // Written ahead and published by a person, not generated for this session.
+          source: "authored",
+          text: carry,
+          pauseNumber: null,
+          shownAt: deps.nowIso,
+        });
+      }
     } catch {
       return { status: "failed" };
     }
@@ -239,7 +259,7 @@ export async function finishAccountRun(raw: unknown, deps: Deps): Promise<Finish
       status: "ok",
       shown: {
         closingLine: madeAhead,
-        carryLine: "",
+        carryLine: carry,
         next: nextStoryAfter(
           content,
           { ...progress, sessions: progress.sessions.filter((item) => item !== session) },
@@ -297,7 +317,10 @@ async function waitForOtherTab(
   content: StoryContent,
   sessionId: string,
   deps: Deps,
-  /** False for a made-ahead closing line (#527), which has no carried line to wait for. */
+  /**
+   * False for a made-ahead closing line without a published carry line (#527, #544), which has no
+   * carried line to wait for.
+   */
   carried = true,
 ): Promise<FinishOutcome> {
   const wait = deps.wait ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));

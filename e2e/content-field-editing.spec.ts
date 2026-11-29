@@ -521,10 +521,40 @@ test("test_527_ac1_ac2_a_published_closing_line_is_shown_on_end", async ({ page,
   await page.goto(`/end?session=${finished.session}`);
   const end = page.locator('main.end-page[data-ready="true"]');
   await expect(end.getByTestId("closing-line")).toHaveText(line);
-  // The carry line is stored and edited only: END shows no carried line with a made-ahead one.
+  // #544 AC2: this story has no published carry line, so END shows none (and no error).
   await expect(end.getByTestId("carry-line")).toHaveCount(0);
   await page.reload();
   await expect(page.getByTestId("closing-line")).toHaveText(line);
+});
+
+// #544 (CARRY-ON-END): the published carry line is shown on END under the published closing line,
+// in the same slip as the live carried line (prototype END), and again after a reload.
+test("test_544_ac1_a_published_carry_line_is_shown_on_end", async ({ page, context }) => {
+  const closing = "Invented made-ahead closing line: I put the medal in a drawer.";
+  const carry = "Invented carry line: I still have not written back to him.";
+  const finished = finishedSession("fermi-award");
+  await signIn(context, baseUrlOf(page), finished.tables, { contentRole: "admin" });
+  await page.goto("/admin/companions/oppenheimer/stories/fermi-award");
+  for (const [key, text] of [
+    ["opp.fermi-award.closing", closing],
+    ["opp.fermi-award.carry", carry],
+  ]) {
+    await save(page, key, text);
+    await expect(fieldOf(page, key).getByRole("status")).toHaveText(
+      "Draft v1 saved. The app still shows the published text.",
+    );
+    await fieldOf(page, key).getByRole("button", { name: "Publish v1" }).click();
+    await expect(fieldOf(page, key).getByRole("status")).toHaveText("Published v1.");
+  }
+  expect(((await appStory("fermi-award")) as { carry_line?: string }).carry_line).toBe(carry);
+
+  await page.goto(`/end?session=${finished.session}`);
+  const end = page.locator('main.end-page[data-ready="true"]');
+  await expect(end.getByTestId("closing-line")).toHaveText(closing);
+  await expect(end.getByTestId("carry-line")).toHaveText(carry);
+  await page.reload();
+  await expect(page.getByTestId("closing-line")).toHaveText(closing);
+  await expect(page.getByTestId("carry-line")).toHaveText(carry);
 });
 
 test("test_527_ac2_a_story_without_a_published_closing_line_behaves_as_today", async ({

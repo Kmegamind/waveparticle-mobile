@@ -76,6 +76,8 @@ describe("who changed a feature: the migration (#453)", () => {
       "20261212000000_story_closing_lines.sql",
       // #519: the saved free chat.
       "20261213000000_free_chat.sql",
+      // #544: get_story_content also returns the published carry line.
+      "20261214000000_story_carry_line_on_end.sql",
     ]);
     expect(names.indexOf(MIGRATION)).toBeGreaterThan(
       names.indexOf("20261130000000_ai_features.sql"),

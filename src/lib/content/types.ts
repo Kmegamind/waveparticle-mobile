@@ -82,6 +82,11 @@ export type Story = {
    * when none is published, and before the closing line columns exist.
    */
   closingLine?: string | null;
+  /**
+   * #544 (CARRY-ON-END): the published carry line END shows under a published closing line; null
+   * (or absent) when none is published, and before get_story_content returns it.
+   */
+  carryLine?: string | null;
   inputs: StoryInputs;
 };
 

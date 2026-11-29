@@ -133,7 +133,8 @@ describe("#527 AC1 the closing lines and carry lines import as drafts", () => {
       await attempt(db, asAccount(ADMIN.id, `select publish_content_field('${key}', 2)`)),
     ).toBe("ok");
     expect(await closingOf(db, SNAPE[0])).toBe(edited);
-    // The carry line is stored and published the same way, but the app does not read it.
+    // The carry line is stored and published the same way; since #544 (CARRY-ON-END) the app
+    // reads it too.
     const carry = `snp.${SNAPE[0]}.carry`;
     expect(
       await attempt(db, asAccount(ADMIN.id, `select publish_content_field('${carry}', 1)`)),
@@ -146,9 +147,9 @@ describe("#527 AC1 the closing lines and carry lines import as drafts", () => {
         )
       )[0].carry_line,
     ).toBe(newCarryLine(SNAPE[0]));
-    expect(
-      JSON.stringify(await rows(db, `select get_story_content('${READER_KEY}') as doc`)),
-    ).not.toContain(newCarryLine(SNAPE[0]));
+    expect((await appContent(db)).stories.find((row) => row.id === SNAPE[0])?.carryLine).toBe(
+      newCarryLine(SNAPE[0]),
+    );
     const history = await rows<{ kind: string; item_key: string; version: number; action: string }>(
       db,
       `select kind, item_key, version, action from publish_history where item_key in ('${key}', '${carry}') order by id`,

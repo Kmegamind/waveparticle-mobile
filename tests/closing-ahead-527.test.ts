@@ -94,7 +94,7 @@ describe("#527 AC2 END shows a story's published closing line", () => {
     expect(writeClosingLine).not.toHaveBeenCalled();
     const saved = (await store.read(USER, USER)).sessions[0];
     expect(saved.closingLine).toBe(MADE);
-    // The carry line is stored and edited only; END shows no carried line with a made-ahead one.
+    // This story has no published carry line (#544), so END shows no carried line with it.
     expect(saved.lines.filter((line) => line.kind === "closing")).toEqual([]);
     // A reload shows the stored line again.
     expect(await finishAccountRun({ sessionId: SESSION }, deps)).toEqual({
