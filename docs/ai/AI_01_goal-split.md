@@ -20,7 +20,7 @@ Turn the goal the person typed and the minutes they gave into N steps they can s
 | Call | Trigger | Screen | Result goes to |
 |---|---|---|---|
 | 1a | Goal submitted (typed, or the follow-up answer to a vague goal) | GD1 → GD2 | GD2 picks a line from the pool for that shape: `specific`, `vague` (+ one follow-up question), `big`; `unknown` uses the authored fallback `confirm_goal` |
-| 1b | Time chosen (and feeling answered or Skip), or **Just split it** at any turn | GD3 → GD4 | GD4 plan card; one step → **GD-N1**; failure → **GD-F** |
+| 1b | Time chosen (and feeling answered or Skip), or **Just split it** on GD2 (after the goal is sent) | GD3 → GD4 | GD4 plan card; one step → **GD-N1**; failure → **GD-F** |
 | 1b (again) | "Split again" on GD4, "Try again" on GD-F, "Start with one step" on GD-F | GD4, GD-F | New plan; one-step plan is built in code from the goal text, no call |
 
 Entries to GD1: Companions Enter, Life Path Begin (CPAGE), G3 New goal, G4-N Start (prototype note), "Start something else". All free text passes **AI-5** first.

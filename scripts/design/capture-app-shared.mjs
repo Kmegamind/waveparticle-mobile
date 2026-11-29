@@ -30,6 +30,8 @@ async function goalDialogue(page, stage) {
   const goal = page.locator("form input").first();
   if (stage === "gd-f") {
     await goal.fill("Methods section for Friday [fail-split]");
+    await page.getByRole("button", { name: "Send" }).click();
+    await settle(page, 900);
     await page.getByRole("button", { name: "Just split it" }).click();
     await settle(page, 1500);
     return;
