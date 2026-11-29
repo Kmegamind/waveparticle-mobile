@@ -380,7 +380,8 @@ describe("#517 AC3 no active rest_reply_review: one call, exactly as before", ()
   });
 
   it("test_517_ac3_the_review_key_is_optional_and_not_a_seeded_key", () => {
-    expect(OPTIONAL_PROMPT_KEYS).toEqual(["rest_reply_review"]);
+    // #519 adds free_reply, optional too: with no active version the free chat stays hidden.
+    expect(OPTIONAL_PROMPT_KEYS).toEqual(["rest_reply_review", "free_reply"]);
     expect(PROMPT_KEYS as readonly string[]).not.toContain("rest_reply_review");
   });
 

@@ -278,7 +278,7 @@ Yue answered the ten questions in `docs/sprints/decisions-needed_2026-11-21.md`.
 | CHAT-USER-WORD | 2026-11-21 | In the rest conversation he may repeat a later word that the user typed himself. Example: "I have never heard of a computer" passes when the user wrote "computer". | Refines the later-knowledge words check (ERA-ANSWER) and the spoiler check on replies (CHAT-SPOILER-CHECK): a later word fails a reply only when the user did not type it. Issues #59 and #60. |
 | GOAL-SHAPE-LOCAL | 2026-11-21 | Version 1 decides the Goal's shape (specific, vague, big or unknown) with the local rule `classifyGoalShape` (`src/lib/prototype/goal-lines.ts`), with no model call. A model call may be added later. | Changes FR-START-5, FR-AI-3, FR-AI-5 and FR-AI-9: the goal text goes to the model only for the split (and to the safety classifier). The problem points in the current prompts are to be marked for a later full rewrite (`docs/ai/AI_01`, `AI_01a`). Issue #40. |
 | NO-DENYLIST | 2026-11-21 | There is no word list of dangerous method or instruction words. The output guard is the shared checks (the AI-6 rules and the banned words in `src/lib/model-gateway/checks.ts`); the style checks stay. | Withdraws "an output guard with a denylist owned by compliance" (FR-SAFETY-12, `docs/ai/AI_05` section 3, US-SAF-9). SAFETY-PREMADE still holds, as changed on 2026-11-21: pre-made content gets only the banned style words before publishing, not the other AI-6 line rules. Issue #55. |
-| END-LINE-PENDING | 2026-11-21 | His line after the final Story must exist; its prompt is designed later. Finishing all Stories also unlocks a long-term chat with that Companion. Both are pending. | Listed with the Later items (section 4; PRD 10.5). FR-MAP-11 and FR-END-6 wait for that prompt. Whether a new session after the end replays the last Story is not decided. Issue #52. |
+| END-LINE-PENDING | 2026-11-21 | His line after the final Story must exist; its prompt is designed later. Finishing all Stories also unlocks a long-term chat with that Companion. Both are pending. | Listed with the Later items (section 4; PRD 10.5). FR-MAP-11 and FR-END-6 wait for that prompt. Whether a new session after the end replays the last Story is not decided. Issue #52. The long-term chat is replaced by the free chat, open after one finished Goal (FREE-CHAT, 2026-11-27). |
 
 ### Safety classifier (2026-11-22)
 
@@ -422,6 +422,14 @@ Owner decision, issue #516; the details of the review rounds of #522 added by #5
 |---|---|---|---|
 | SWITCH-STORY | 2026-11-27 | Regenerated cards of a Companion who already has published cards are imported as drafts next to them (`import-drafts.mjs --keep-published`): a key in both sets gets a new draft version, a new key a version 1 draft, an old key stays published. The owner switches over one story at a time with printed SQL (`switch-story.mjs`: dry run, run, check, undo): every card of the new set is published, the story's other published cards are retired, the part titles take the new count (3 to 5), and each change writes a Publish history row with the admin named by `--by`. A switch undo keeps every version a session pinned: a version the switch-over published that a session has pinned keeps its publish time, so that session keeps reading its cards. A re-import never buries an editor's draft: a key whose newest version is an editor's unpublished draft (saved in the admin) is left alone and reported as "kept: editor draft", so the switch-over publishes the editor's text. | The card checks of the admin's Publish do not run in that SQL; `npm run check:export-cards` runs them first. `merged_titles` is not stored. A session in progress keeps its cards until it ends (its pinned versions). A session already in progress gets the new stage 0 as soon as its story is switched over; stage 0 is not pinned per session (its cards are) (owner decision 2026-11-28; part of #526's behaviour). Built in #516 and #522 (`docs/decisions/0039-story-switch-over.md`). |
 
+### Free chat with a Companion (2026-11-26 and 2026-11-27)
+
+Owner decisions on #337, drawn in #503 (prototype FREE-CHAT), built in #519.
+
+| Id | Date | Decision | Consequences |
+|---|---|---|---|
+| FREE-CHAT | 2026-11-27 | Each user has **one free chat per Companion**, outside the session, in the look of R1-C (FLOW FREE-CHAT). Its entry, "Talk with him", is fixed under the header of his Life Path (CPAGE, and CPAGE-S where it exists) and sits on END between Next and Home; both show only after the user has finished at least one Goal with this Companion. The header is "Last seen: <place>": the stored place of the **furthest story begun or finished** (a story that only shows Begin does not count). What he knows follows that story; after his last story he knows his whole life. There is no chapter number, mood label, message limit or counter; the mood is only in his tone, and he speaks looking back, because the event is over. The history is saved per user and Companion and shown when the screen opens; it is deleted with the account. Every message passes the safety layer (keyword check and classifier) before any model call or save. His replies come from one model call, the runtime prompt `free_reply`, and pass the rest chat checks (the AI-6 rules of a rest reply, CHAT-USER-WORD), with the spoiler check set to the stories **after** his Last seen story. Owner defaults where #503 left a choice: (1) "furthest" means begun or finished; (2) on the first visit he does not write first and the thread is empty; (3) there is no divider between earlier and new messages; (4) a Companion without story data shows no entry. | Replaces the long-term chat of END-LINE-PENDING ("unlocked when all Stories are finished"): it opens after one finished Goal. His line after the final Story stays pending. A failed reply shows the failure message with Retry and saves nothing (NO-BACKUP, FAIL-SCREEN); a crisis message opens S1 and is never saved. The `free_reply` prompt text is written by the story-pipeline session and published by the owner; while it has no active version the entries are hidden and the chat page is not found, so shipping the code changes nothing live. Registry row R-09 (category runtime) is owner SQL. The history table is `public.free_chat_messages` (migration `20261213000000_free_chat.sql`, CONTENT_MODEL section 5). The study condition (R1-STUDY) has no free chat. Built in #519 (`docs/decisions/0044-free-chat.md`). |
+
 ## 2. Superseded rules (do not implement)
 
 | Rule | Replaced by |
@@ -433,6 +441,7 @@ Owner decision, issue #516; the details of the review rounds of #522 added by #5
 | "Start with…" field | X4 |
 | Reply limit of three in the rest conversation | No limit (R2), then the end at round 10 (REST-ROUND-10) |
 | No message limit in the rest conversation (R2) | REST-ROUND-10 |
+| A long-term chat with a Companion, unlocked only when all of his Stories are finished (END-LINE-PENDING) | FREE-CHAT (opens after one finished Goal) |
 | Designated entry story (chapter 8) for new users | M1 |
 | Several cards shown at step start | X2, X6 |
 | Words Mission and Task for the user's work | X1 |
@@ -492,7 +501,7 @@ Owner decision, issue #516; the details of the review rounds of #522 added by #5
 
 ## 4. Later
 
-- Chat rules for rest chat and free chat: see #337 (waits until version 1 is done). The end at round 10 is decided (REST-ROUND-10).
+- Chat rules for rest chat and free chat: see #337 (waits until version 1 is done). The end at round 10 is decided (REST-ROUND-10); the free chat is decided (FREE-CHAT).
 - Adding a Companion from a novel through staged, reusable prompts, then in batch: see #339 (waits until version 1 is done).
 - Pending: his one line after the final Story. It must exist; its prompt is designed later (END-LINE-PENDING, #52).
-- Pending: a long-term chat with a Companion, unlocked when the user has finished all of that Companion's Stories (END-LINE-PENDING).
+- ~~Pending: a long-term chat with a Companion, unlocked when the user has finished all of that Companion's Stories (END-LINE-PENDING).~~ Decided as the free chat, open after one finished Goal (FREE-CHAT, #519).

@@ -3,6 +3,8 @@ import { connection } from "next/server";
 import { getAppTexts } from "@/lib/app-text/repository";
 import { AppTextProvider } from "@/lib/app-text/provider";
 import { getStoryContentForViewer } from "@/lib/content/repository";
+import { talkEntryShows } from "@/lib/free-chat/entry";
+import { freeChatHref } from "@/lib/free-chat/last-seen";
 import { createSupabaseProgressStore } from "@/lib/progress/supabase-progress";
 import { summaryOf } from "@/lib/summary/finish-run";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
@@ -31,9 +33,30 @@ async function EndContent({ searchParams }: Pick<PageProps<"/end">, "searchParam
     progress && content && typeof session === "string"
       ? summaryOf(content, progress, session)
       : null;
+  // FREE-CHAT (#519): "Talk with him" between Next and Home, under the same rule as on CPAGE.
+  // The last Done may still be on its way to the account, so this session counts as finished
+  // here; the screen shows the entry only once the run is finished (its closing line shown).
+  const companionId = view
+    ? progress?.sessions.find((item) => item.id === view.sessionId)?.companionId
+    : undefined;
+  const finishedHere =
+    view && progress
+      ? {
+          ...progress,
+          sessions: progress.sessions.map((item) =>
+            item.id === view.sessionId ? { ...item, state: "completed" as const } : item,
+          ),
+        }
+      : null;
+  const talkHref =
+    view && finishedHere && content && companionId
+      ? (await talkEntryShows(client, content, finishedHere, companionId).catch(() => false))
+        ? freeChatHref(companionId, view.sessionId)
+        : null
+      : null;
   return (
     <AppTextProvider texts={await getAppTexts()}>
-      {view ? <EndScreen view={view} /> : <NoSummary />}
+      {view ? <EndScreen talkHref={talkHref} view={view} /> : <NoSummary />}
     </AppTextProvider>
   );
 }

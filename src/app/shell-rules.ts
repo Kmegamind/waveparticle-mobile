@@ -9,8 +9,12 @@ const within = (pathname: string, base: string) =>
 // Goal detail (G4) sits below /goals, which shows the tab bar on /goals itself only.
 const HIDDEN_BELOW_TABS = ["/me/delete-account"];
 
+// FREE-CHAT (#519): the free chat with a Companion has the look of R1-C, with no tab bar.
+const FREE_CHAT = /^\/companions\/[^/]+\/talk\/?$/;
+
 export function showsTabBar(pathname: string): boolean {
   if (HIDDEN_BELOW_TABS.some((path) => within(pathname, path))) return false;
+  if (FREE_CHAT.test(pathname)) return false;
   return (
     pathname === "/" ||
     pathname === "/goals" ||

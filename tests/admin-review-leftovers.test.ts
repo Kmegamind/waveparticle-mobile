@@ -90,6 +90,8 @@ describe("#311 leftovers: prompt versions made active outside the admin", () => 
       "20261211000000_story_switch_stage_zero.sql",
       // #527: the made-ahead closing line and carry line per story.
       "20261212000000_story_closing_lines.sql",
+      // #519: the saved free chat.
+      "20261213000000_free_chat.sql",
     ]);
   });
 

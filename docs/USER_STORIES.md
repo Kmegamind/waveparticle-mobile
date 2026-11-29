@@ -380,7 +380,8 @@ These rules come from the product principles and from decisions. They are repeat
 - Given the summary, then it offers Next and Home; nothing starts automatically and Next opens the Life Path with the next Story as current.
 - ~~Given my Plan had fewer Steps than the Story has key moments, then the summary lists the key moments that were merged.~~ Withdrawn (NO-MERGED-MOMENTS): the summary lists no merged key moments.
 - Given I was the last user to finish a Story that was already played, then Next is absent and Home remains.
-- Given I finish the final Story of the path, then the path ends with one line from him and no further rows. The line must exist; its prompt is designed later, and finishing all Stories also unlocks a long-term chat with that Companion (pending, END-LINE-PENDING).
+- Given I finish the final Story of the path, then the path ends with one line from him and no further rows. The line must exist; its prompt is designed later (pending, END-LINE-PENDING).
+- Given I have finished at least one Goal with a Companion, when I tap "Talk with him" on his Life Path or on the summary, then one free chat with him opens, headed "Last seen: <place>" for the furthest story I began or finished, with our earlier messages shown (FREE-CHAT).
 
 **Priority:** Must · **Area:** Story map and Companions (NF2) · **Screens:** END, CPAGE · **Depends on:** US-CON-2, US-AI-10 · **Size:** L · **Source:** SM02 SM-7, SM-13; SM00 D18, D34; DEC C2, SUMMARY-RECORD
 

@@ -28,6 +28,7 @@ export type {
   RestReviewInput,
   ReturnPopupInput,
   ClosingLineInput,
+  FreeReplyInput,
   ClosingLineResult,
   ReturnTrigger,
   StepCardsInput,

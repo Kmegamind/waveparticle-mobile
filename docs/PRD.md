@@ -180,7 +180,7 @@ Yue decided (S1, 2026-11-04) that release 1 contains everything in the current w
 | FR-MAP-8 | The map shows no counts, progress, percentages, countdowns, "locked" labels or source labels. | Must | |
 | FR-MAP-9 | The map and the current card carry no scene or Step markers. Key moments appear only in the Life Path history record, never on the summary (NO-MERGED-MOMENTS). | Must | M3, NO-MERGED-MOMENTS |
 | FR-MAP-10 | The background card, told in his own voice, introduces the people who are present, so there is no separate "what you need to know" screen. Later cards carry no introduction phrases and names are not tappable. | Must | M2 |
-| FR-MAP-11 | After the last story the path ends with one line from him and no further rows. The line must exist; its prompt is designed later (pending, section 10.5). Finishing all stories also unlocks a long-term chat with that Companion (pending). | Should | END-LINE-PENDING |
+| FR-MAP-11 | After the last story the path ends with one line from him and no further rows. The line must exist; its prompt is designed later (pending, section 10.5). Free chat (FREE-CHAT, replaces the long-term chat that was unlocked by finishing all stories): once the user has finished at least one Goal with a Companion, a fixed "Talk with him" entry on his Life Path (and on END, between Next and Home) opens one free chat with him, outside the session, in the look of R1-C. The header says "Last seen: <place>", the place of the furthest story begun or finished; what he knows follows that story, and after his last story he knows his whole life. The history is saved per user and Companion and shown when the screen opens. No chapter number, mood label, limit or counter. Every message passes the safety layer; his replies (prompt `free_reply`) pass the rest chat checks, with the spoiler check set to the stories after his Last seen story. The entry stays hidden while `free_reply` has no active version, and for a Companion without story data. | Should | END-LINE-PENDING, FREE-CHAT |
 | FR-MAP-12 | An internal research flag can switch a participant's story off. It is not visible to users. | Should | M4 |
 | FR-MAP-13 | Story progress is stored per user and Companion, survives deployments, and several Runs may be bound to one story; a later finisher gets a summary without a Next button. | Must | FLOW D-7 |
 | FR-MAP-14 | Tapping a Companion that has no content shows a calm "not available yet" state. The behaviour is not specified in any source. | Could | Proposal |
@@ -627,10 +627,10 @@ These wait until version 1 is done, or wait for a prompt still to be designed. T
 
 | Item | Status |
 |---|---|
-| Chat rules for rest chat and free chat | Later: #337 (the end at round 10 is decided: REST-ROUND-10, #518) |
+| Chat rules for rest chat and free chat | Later: #337 (the end at round 10 is decided: REST-ROUND-10, #518; the free chat is decided: FREE-CHAT, #519) |
 | Adding a Companion from a novel through staged, reusable prompts, then in batch | Later: #339 |
 | His one line after the final Story (FR-MAP-11, FR-END-6). It must exist; its prompt is designed later. | Pending (END-LINE-PENDING, #52) |
-| A long-term chat with a Companion, unlocked when the user has finished all of that Companion's Stories | Pending (END-LINE-PENDING) |
+| A long-term chat with a Companion | Decided as the free chat, open after one finished Goal (FREE-CHAT, FR-MAP-11, #519); its prompt `free_reply` is written by the story-pipeline session and published by the owner |
 
 ---
 

@@ -27,9 +27,10 @@ export const PROMPT_KEYS = [
 /**
  * Prompts the gateway uses only while they have an active version (#517, REST-TWO-CALLS). They are
  * not in the seed files (docs/ai/prompts), and a missing one is not logged as `prompt_missing`:
- * with no active `rest_reply_review` the rest chat makes its one call, as before.
+ * with no active `rest_reply_review` the rest chat makes its one call, as before. #519: with no
+ * active `free_reply` the free chat's entries stay hidden (FREE-CHAT).
  */
-export const OPTIONAL_PROMPT_KEYS = ["rest_reply_review"] as const;
+export const OPTIONAL_PROMPT_KEYS = ["rest_reply_review", "free_reply"] as const;
 
 /** Every key the gateway can read: the seeded keys, then the optional ones. */
 export const ALL_PROMPT_KEYS = [...PROMPT_KEYS, ...OPTIONAL_PROMPT_KEYS] as const;

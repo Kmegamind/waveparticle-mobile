@@ -39,6 +39,7 @@ import type {
   ReturnPopupInput,
   ClosingLineInput,
   ClosingLineResult,
+  FreeReplyInput,
   ReturnTrigger,
   StepCardsInput,
   StepCardsResult,
@@ -432,6 +433,9 @@ export function createModelGateway(options: {
         input.startedAt,
       ),
     writeRestReply: (input): Promise<LineResult> => restReply(input),
+    // FREE-CHAT (#519): one call, generated again with the failure reason until it passes.
+    writeFreeReply: (input): Promise<LineResult> =>
+      run("free_reply", "free_reply", (row) => BUILDERS.free_reply(row, input)),
     writeReturnPopup: (input): Promise<LineResult> =>
       run("return_popup", "return_popup", (row) => BUILDERS.return_popup(row, input)),
     writeClosingLine: (input): Promise<ClosingLineResult> =>
@@ -498,6 +502,15 @@ const BUILDERS = {
     const limits = lineLimits(checks(row), "checks");
     return {
       prompt: restReviewPrompt(input, row),
+      accept: (raw) => acceptRestReply(raw, input, limits),
+    };
+  },
+  free_reply(row: PromptRow, input: FreeReplyInput): Built<Generated<LineResult>> {
+    requireCompanionName(input.companionName, "free_reply");
+    const limits = lineLimits(checks(row), "checks");
+    return {
+      prompt: freePrompt(input, row),
+      // The rest chat's checks (FREE-CHAT): the same parse, AI-6 rules and spoiler check.
       accept: (raw) => acceptRestReply(raw, input, limits),
     };
   },
@@ -578,6 +591,18 @@ const CHECK_CASES: {
   ],
   rest_reply: [{ companionName: "C", facts: "f", userMessage: "u" }],
   rest_reply_review: [{ companionName: "C", facts: "f", userMessage: "u", draft: "d" }],
+  free_reply: [
+    { companionName: "C", facts: "f", userMessage: "u" },
+    {
+      companionName: "C",
+      facts: "f",
+      userMessage: "u",
+      place: "p",
+      storySoFar: "s",
+      wholeLife: true,
+      history: [{ from: "you", text: "h" }],
+    },
+  ],
   return_popup: [
     { companionName: "C", trigger: "rest", facts: "f", awayMinutes: 5 },
     { companionName: "C", trigger: "absence", facts: "f", awayMinutes: 60 },
@@ -1055,6 +1080,28 @@ function restPrompt(input: RestReplyInput, row: PromptRow): string {
 /** Call two of the rest chat (#517): call one's reply is `{{draft}}`. Not made on round 10. */
 function restReviewPrompt(input: RestReviewInput, row: PromptRow): string {
   return render(row, { facts: input.facts, userMessage: input.userMessage, draft: input.draft });
+}
+
+/** Most saved messages put into `{{history}}` (a silent safeguard, as in the rest chat). */
+export const FREE_HISTORY_IN_PROMPT = 6;
+
+/**
+ * The free chat reply (FREE-CHAT, #519). Every value the `free_reply` prompt may use; a prompt that
+ * names none of them still builds. `{{history}}` is null on the first message, so its line drops.
+ */
+function freePrompt(input: FreeReplyInput, row: PromptRow): string {
+  const history = (input.history ?? [])
+    .slice(-FREE_HISTORY_IN_PROMPT)
+    .map((message) => `${message.from === "him" ? "He" : "The person"}: ${message.text}`);
+  return render(row, {
+    name: input.companionName,
+    facts: input.facts,
+    place: input.place ?? "",
+    story_so_far: input.storySoFar ?? "",
+    whole_life: input.wholeLife ? "yes" : "no",
+    history: history.length > 0 ? history.join("\n") : null,
+    userMessage: input.userMessage,
+  });
 }
 
 const RETURN_SITUATION: Record<ReturnTrigger, string> = {

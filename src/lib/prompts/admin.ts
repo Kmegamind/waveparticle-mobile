@@ -41,6 +41,8 @@ export const PROMPT_PURPOSE: Record<PromptKey, string> = {
   rest_reply: "His reply in the rest chat",
   rest_reply_review:
     "Rest chat, call two: a second look at call one's reply from the user's side, kept or replaced (#517)",
+  free_reply:
+    "Free chat: his reply outside the session, looking back from his Last seen story (#519)",
   return_popup: "His line in the return pop-up, after the rest chat or an absence",
   closing_line: "His closing line and the line he carries, on the summary",
   retry_hints: "The fix added to a prompt after a rejected answer, one per failed check",

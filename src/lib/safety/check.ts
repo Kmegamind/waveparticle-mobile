@@ -26,6 +26,7 @@ export type SafetyPosition =
   | "plan_split"
   | "plan_edit"
   | "rest_chat"
+  | "free_chat"
   | "display_name";
 
 /**

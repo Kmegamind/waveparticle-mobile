@@ -8,6 +8,7 @@ export type GatewayCall =
   | "pause_predicament"
   | "rest_reply"
   | "rest_reply_review"
+  | "free_reply"
   | "return_popup"
   | "closing_line";
 
@@ -204,6 +205,36 @@ export type RestReplyInput = {
  */
 export type RestReviewInput = RestReplyInput & { draft: string };
 
+/**
+ * One reply in the free chat with a Companion (FREE-CHAT, #519): outside the session, after the
+ * event, looking back. One call, `free_reply`, with the rest chat's checks (the AI-6 rules of a
+ * rest reply, CHAT-USER-WORD, the spoiler check). The spoiler words are those of his stories after
+ * the "Last seen" story; after his last story there are none. No round limit and no counter.
+ */
+export type FreeReplyInput = {
+  /** The name of the Companion speaking, for the `name` check (#302). Required, no default (#468). */
+  companionName: string;
+  userMessage: string;
+  /** Who he is (in the Last seen story), the place, its goal sentence and the era rule. */
+  facts: string;
+  /** The place of the Last seen story ("Last seen: <place>"). */
+  place?: string;
+  /** His stories up to and including the Last seen one, one line each: "Title: goal sentence". */
+  storySoFar?: string;
+  /** True when the Last seen story is his last one: he knows his whole life. */
+  wholeLife?: boolean;
+  /** The saved conversation before this message, oldest first, at most a few messages. */
+  history?: { from: "you" | "him"; text: string }[];
+  /** Words from after his date (the Last seen story's forbidden terms). */
+  forbidTerms?: string[];
+  /** Everything the person typed in this free chat, the current message included (CHAT-USER-WORD). */
+  userTexts?: string[];
+  /** The spoiler words of the stories after the Last seen story; any case, whole words. */
+  laterFacts?: string[];
+  /** Their scene tables' later words and names; exact capitals, whole words. */
+  laterWords?: string[];
+};
+
 /** Why the return pop-up opens: Back from the rest conversation, or back after an absence (R1). */
 export type ReturnTrigger = "rest" | "absence";
 
@@ -250,6 +281,8 @@ export type ModelGateway = {
   writeStuckStory(input: StuckStoryInput): Promise<StuckStoryResult>;
   writePausePredicament(input: PausePredicamentInput): Promise<LineResult>;
   writeRestReply(input: RestReplyInput): Promise<LineResult>;
+  /** FREE-CHAT (#519): his reply in the free chat, or a failure with no text. */
+  writeFreeReply(input: FreeReplyInput): Promise<LineResult>;
   writeReturnPopup(input: ReturnPopupInput): Promise<LineResult>;
   writeClosingLine(input: ClosingLineInput): Promise<ClosingLineResult>;
 };
