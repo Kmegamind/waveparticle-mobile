@@ -3,6 +3,7 @@ import { placeholderNames, renderPrompt, type PromptValue } from "@/lib/prompts/
 import {
   allowUserWords,
   checkCompanionLine,
+  checkFreeLine,
   checkPlan,
   mentionsWord,
   MissingCompanionNameError,
@@ -507,11 +508,10 @@ const BUILDERS = {
   },
   free_reply(row: PromptRow, input: FreeReplyInput): Built<Generated<LineResult>> {
     requireCompanionName(input.companionName, "free_reply");
-    const limits = lineLimits(checks(row), "checks");
+    // #545: no `checks` setting is read, so a row without one is valid; no line limits apply.
     return {
       prompt: freePrompt(input, row),
-      // The rest chat's checks (FREE-CHAT): the same parse, AI-6 rules and spoiler check.
-      accept: (raw) => acceptRestReply(raw, input, limits),
+      accept: (raw) => acceptFreeReply(raw, input),
     };
   },
   return_popup(row: PromptRow, input: ReturnPopupInput): Built<Generated<LineResult>> {
@@ -775,7 +775,36 @@ function acceptRestReply(
 ): Attempt<{ source: "generated"; text: string }> {
   const checked = acceptLine(raw, "reply", "rest_reply", [], limits, null, input.companionName);
   if (!checked.ok) return checked;
-  const text = checked.value.text;
+  return spoilerCheck(checked.value, input);
+}
+
+/**
+ * A free chat reply (#545): JSON `{"reply": "..."}`, the free chat's own line checks
+ * (`checkFreeLine`, none of the rest chat's line rules), then the same spoiler check as a rest
+ * reply.
+ */
+function acceptFreeReply(
+  raw: string,
+  input: FreeReplyInput,
+): Attempt<{ source: "generated"; text: string }> {
+  const parsed = parseModelJson(raw);
+  const line = isRecord(parsed) ? parsed.reply : undefined;
+  if (typeof line !== "string") return { ok: false, rejectedRules: ["parse"] };
+  const checked = checkFreeLine(line, input.companionName);
+  if (!checked.ok) return checked;
+  return spoilerCheck({ source: "generated", text: checked.text }, input);
+}
+
+/**
+ * The spoiler check of a rest or free chat reply that passed its line checks (#59 AC4, #60,
+ * CHAT-USER-WORD; see `acceptRestReply`).
+ */
+function spoilerCheck(
+  value: { source: "generated"; text: string },
+  input: Pick<RestReplyInput, "forbidTerms" | "laterFacts" | "laterWords" | "userTexts">,
+): Attempt<{ source: "generated"; text: string }> {
+  const checked = { ok: true as const, value };
+  const text = value.text;
   const typed = input.userTexts ?? [];
   const anyCase = allowUserWords(
     [...(input.forbidTerms ?? []), ...(input.laterFacts ?? [])],
