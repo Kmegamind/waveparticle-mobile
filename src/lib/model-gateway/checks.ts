@@ -259,6 +259,42 @@ export function checkCompanionLine(
   return { ok: true, text };
 }
 
+/**
+ * The longest free chat reply, in words (#545). A silent safeguard, not a style rule: the free
+ * chat has no sentence or word limit, and this cap is far above any chat reply, so it only stops
+ * one runaway answer from filling the screen. It is not read from the prompt row.
+ */
+export const FREE_REPLY_MAX_WORDS = 400;
+
+/**
+ * His reply in the free chat (FREE-CHAT, #545). He looks back on his life with someone he trusts,
+ * so the rest chat's line rules (dash, hook words, ending, praise, backstage words, orders, one
+ * question, sentence and word limits) do not apply. Kept: the own-name label is dropped, and the
+ * reply fails when it is empty, holds Chinese characters or failure wording, says or hints that he
+ * is an AI (even when the person typed the word), or is longer than `FREE_REPLY_MAX_WORDS`. The
+ * spoiler check runs after this, in the gateway.
+ */
+export function checkFreeLine(
+  raw: string,
+  companionName: string,
+): { ok: true; text: string } | { ok: false; rejectedRules: string[] } {
+  const name = requireCompanionName(companionName, "checkFreeLine");
+  // `cleanLine` drops a one-word label ("Ada: "). The free chat has no `name` rule to catch a
+  // longer one, so a label of several words of his name ("Ada Invented: ") is dropped here too.
+  const nameWords = ownNameWords(name).map(escape).join("|");
+  const fullLabel = nameWords && new RegExp(`^(?:(?:${nameWords})\\s+)+(?:${nameWords}):\\s*`, "i");
+  const cleaned = cleanLine(raw, name);
+  const text = fullLabel ? cleaned.replace(fullLabel, "").trim() : cleaned;
+  const rejected: string[] = [];
+  push(rejected, "empty", text.length === 0);
+  push(rejected, "failure_text", FAILURE_WORDING.test(text));
+  push(rejected, "cjk", CJK.test(text));
+  push(rejected, "ban", LIVE_AI_WORDS.test(text));
+  push(rejected, "len", words(text) > FREE_REPLY_MAX_WORDS);
+  if (rejected.length > 0) return { ok: false, rejectedRules: rejected };
+  return { ok: true, text };
+}
+
 // The seed keeps the values of CARD-LENGTH (2026-11-12): a story card is 1 to 3 sentences and at
 // most 45 words; the background card is at most 70 words with no sentence limit.
 function lengthFails(limits: LineLimits, sentenceCount: number, wordCount: number): boolean {

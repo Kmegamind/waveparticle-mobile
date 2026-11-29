@@ -410,16 +410,30 @@ describe("#519 AC4 the safety layer and the reply checks on every message", () =
     expect(result).toEqual({ status: "failed" });
   });
 
-  it("test_519_ac4_the_rest_chat_line_checks_apply", async () => {
-    const { history } = memoryHistory();
-    // An order to the person and two questions fail the rest chat rules.
-    const { gateway, logs } = fakeGateway([reply("You should stop now. Why? What now?")]);
+  it("test_545_the_rest_chat_line_checks_no_longer_apply", async () => {
+    const { history, saved } = memoryHistory();
+    // #545 replaces the #519 test that asserted the rest chat rules here: an order to the person
+    // and two questions now pass; the free chat keeps only its own checks (free-reply-checks-545).
+    const text = "You should stop now. Why? What now?";
+    const { gateway } = fakeGateway([reply(text)]);
+    const result = await freeReply(deps(gateway, history), {
+      companionId: COMPANION,
+      message: "Hello.",
+    });
+    expect(result).toEqual({ status: "ok", text });
+    expect(saved).toHaveLength(2);
+  });
+
+  it("test_545_an_ai_word_still_fails_the_free_chat", async () => {
+    const { history, saved } = memoryHistory();
+    const { gateway, logs } = fakeGateway([reply("As an AI I remember nothing.")]);
     const result = await freeReply(deps(gateway, history), {
       companionId: COMPANION,
       message: "Hello.",
     });
     expect(result).toEqual({ status: "failed" });
-    expect(logs.at(-1)?.rejectedRules.length).toBeGreaterThan(0);
+    expect(logs.at(-1)?.rejectedRules).toEqual(["ban"]);
+    expect(saved).toHaveLength(0);
   });
 
   it("test_519_ac4_after_the_last_story_nothing_later_is_checked", async () => {
@@ -695,12 +709,14 @@ describe("#519 the free_reply prompt row", () => {
     expect(promptRowProblems(FREE_ROW)).toEqual([]);
   });
 
-  it("test_519_an_unknown_variable_or_missing_checks_is_refused", () => {
+  it("test_519_an_unknown_variable_is_refused", () => {
     expect(promptRowProblems({ ...FREE_ROW, body: "{{draft}} {{userMessage}}" })).toEqual([
       "Unknown {{draft}} in the prompt.",
     ]);
-    expect(promptRowProblems({ ...FREE_ROW, params: {} })).toEqual([
-      "Missing or unusable setting: checks.",
-    ]);
+  });
+
+  it("test_545_a_missing_checks_setting_is_valid", () => {
+    // #545 replaces the #519 assertion that a missing `checks` is refused.
+    expect(promptRowProblems({ ...FREE_ROW, params: {} })).toEqual([]);
   });
 });

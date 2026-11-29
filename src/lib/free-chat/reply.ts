@@ -15,7 +15,7 @@ import { freeChatOpen, freeChatView, laterThanLastSeen, storySoFar } from "./las
  *    and never reaches the reply model.
  * 2. The chat must be open: a finished Goal with him, story data, and an active `free_reply`
  *    (without it the gateway fails the call: no stored text stands in, NO-BACKUP).
- * 3. One `free_reply` call with the rest chat's checks; the spoiler words are those of his stories
+ * 3. One `free_reply` call with its own checks (#545, not the rest chat's line rules); the spoiler words are those of his stories
  *    after the Last seen story. No round limit and no counter.
  * 4. A reply that passed is saved together with the message; a failed reply saves nothing (the
  *    page shows the failure with Retry, which sends the same message again).

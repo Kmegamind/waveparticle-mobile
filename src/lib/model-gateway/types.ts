@@ -207,8 +207,9 @@ export type RestReviewInput = RestReplyInput & { draft: string };
 
 /**
  * One reply in the free chat with a Companion (FREE-CHAT, #519): outside the session, after the
- * event, looking back. One call, `free_reply`, with the rest chat's checks (the AI-6 rules of a
- * rest reply, CHAT-USER-WORD, the spoiler check). The spoiler words are those of his stories after
+ * event, looking back. One call, `free_reply`, with its own checks (#545: JSON, not empty, no
+ * Chinese characters, failure wording or AI words, a silent length safeguard; none of the rest
+ * chat's line rules) and the spoiler check with CHAT-USER-WORD. The spoiler words are those of his stories after
  * the "Last seen" story; after his last story there are none. No round limit and no counter.
  */
 export type FreeReplyInput = {
