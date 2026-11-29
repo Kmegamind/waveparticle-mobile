@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fieldProblems, parseFieldKey, type FieldKey, type StoryPeriodRow } from "./fields";
 import type { ContentFieldRow } from "./view";
+import { logEvent } from "@/lib/logging/server-log";
 
 // Reads the rows behind the Companions pages (#309) through the signed-in editor's own client:
 // the Companions and stories are readable by signed-in accounts, the field versions by content
@@ -38,8 +39,9 @@ export type StoryFieldsRow = {
 
 const COMPANION_COLUMNS =
   "id, position, name, short_name, tags, line, who, key_code, mode, enter_href";
-const STORY_COLUMNS =
-  "id, companion_id, sequence, title, period, goal_short, who, opening, path, closing_line, carry_line";
+const LEGACY_STORY_COLUMNS =
+  "id, companion_id, sequence, title, period, goal_short, who, opening, path";
+const STORY_COLUMNS = `${LEGACY_STORY_COLUMNS}, closing_line, carry_line`;
 const FIELD_COLUMNS = "key, version, body, published, published_at";
 
 type Answer = { data: unknown; error: unknown };
@@ -48,6 +50,8 @@ const rows = <T>(answer: Answer) =>
 
 export type CompanionsData = {
   ok: boolean;
+  /** #527: false when the closing line and carry line columns could not be read. */
+  closingLines: boolean;
   companions: CompanionRow[];
   stories: StoryFieldsRow[];
   fields: ContentFieldRow[];
@@ -57,6 +61,8 @@ export type CompanionsData = {
 export async function readCompanionsData(
   client: SupabaseClient,
   companionId?: string,
+  log: () => void = () =>
+    logEvent("story-content", { event: "closing_lines_read_failed" }, { level: "warn" }),
 ): Promise<CompanionsData> {
   try {
     let companions = client.from("companions").select(COMPANION_COLUMNS);
@@ -67,19 +73,31 @@ export async function readCompanionsData(
       stories = stories.eq("companion_id", companionId);
       fields = fields.eq("companion_id", companionId);
     }
-    const [companionRows, storyRows, fieldRows] = await Promise.all([
+    const [companionRows, firstStoryRows, fieldRows] = await Promise.all([
       companions.order("position"),
       stories.order("sequence"),
       fields.order("version"),
     ]);
+    let storyRows: Answer = firstStoryRows;
+    const closingLines = !firstStoryRows.error;
+    if (firstStoryRows.error) {
+      // #527 review I2: before migration 20261212000000 the two columns do not exist. Read the
+      // stories again without them, so every admin page works as before; only the story page's
+      // two lines are unavailable.
+      let legacy = client.from("stories").select(LEGACY_STORY_COLUMNS);
+      if (companionId) legacy = legacy.eq("companion_id", companionId);
+      storyRows = await legacy.order("sequence");
+      if (!storyRows.error) log();
+    }
     return {
       ok: !companionRows.error && !storyRows.error && !fieldRows.error,
+      closingLines,
       companions: rows<CompanionRow>(companionRows),
       stories: rows<StoryFieldsRow>(storyRows),
       fields: rows<ContentFieldRow>(fieldRows),
     };
   } catch {
-    return { ok: false, companions: [], stories: [], fields: [] };
+    return { ok: false, closingLines: false, companions: [], stories: [], fields: [] };
   }
 }
 

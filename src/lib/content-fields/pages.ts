@@ -80,8 +80,13 @@ export function storyFields(
   story: StoryFieldsRow,
   stories: StoryFieldsRow[],
   fields: ContentFieldRow[],
+  /** #527 review I2: false before migration 20261212000000; the two lines are then left out. */
+  closingLines = true,
 ): FieldEntry[] {
-  return STORY_LABELS.map(([field, column, label]) => {
+  const labels = closingLines
+    ? STORY_LABELS
+    : STORY_LABELS.filter(([field]) => field !== "closing" && field !== "carry");
+  return labels.map(([field, column, label]) => {
     const key = storyFieldKey(code, story.id, field);
     return {
       label,

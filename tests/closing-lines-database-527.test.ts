@@ -1,4 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PGlite } from "@electric-sql/pglite";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -297,4 +298,53 @@ describe("#527 AC2 AC3 what phones read", () => {
     expect(await closingOf(db, "trinity")).toBe(newClosingLine("trinity"));
     expect(await closingOf(db, "bohr-difficulties")).toBeUndefined();
   });
+});
+
+describe("#527 review M4 the migration's undo", () => {
+  it("test_527_m4_the_undo_in_the_header_leaves_story_reads_and_field_saves_working", async () => {
+    const fresh = await storyDatabase();
+    const folder = writeInventedClosingLines({ storyIds: OPPENHEIMER });
+    expect(await attempt(fresh, closing(folder))).toBe("ok");
+    expect(
+      await attempt(
+        fresh,
+        asAccount(ADMIN.id, "select publish_content_field('opp.trinity.closing', 1)"),
+      ),
+    ).toBe("ok");
+    // The undo exactly as the header prints it, without the comment marks.
+    const header = readFileSync(
+      path.join(root, "supabase", "migrations", "20261212000000_story_closing_lines.sql"),
+      "utf8",
+    ).split("\n");
+    const start = header.indexOf("--   begin;");
+    const end = header.indexOf("--   commit;");
+    expect(start).toBeGreaterThan(0);
+    const undo = header
+      .slice(start, end + 1)
+      .map((line) => line.replace(/^-- {0,3}/, ""))
+      .join("\n");
+    expect(await attempt(fresh, undo)).toBe("ok");
+    const content = parseStoryContent(
+      (await rows<{ doc: unknown }>(fresh, `select get_story_content('${READER_KEY}') as doc`))[0]
+        .doc,
+    );
+    expect(content.stories.length).toBeGreaterThan(0);
+    expect(content.stories.every((story) => story.closingLine === undefined)).toBe(true);
+    expect(
+      await rows(
+        fresh,
+        "select count(*)::int as n from content_fields where field in ('closing', 'carry')",
+      ),
+    ).toEqual([{ n: 0 }]);
+    // Saving any other story field still works.
+    expect(
+      await attempt(
+        fresh,
+        asAccount(
+          ADMIN.id,
+          "select save_content_field_draft('opp.trinity.title', 'Invented title')",
+        ),
+      ),
+    ).toBe("ok");
+  }, 120_000);
 });
