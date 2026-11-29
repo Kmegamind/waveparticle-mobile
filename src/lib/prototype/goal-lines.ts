@@ -40,7 +40,7 @@ export const TIME_QUESTION = "How long do you have?";
 
 /** His reaction and the time question share one slip, as in prototype v4 (#235). */
 export function timeQuestionSlip(reaction: string): string {
-  return `${reaction} ${TIME_QUESTION}`;
+  return reaction ? `${reaction} ${TIME_QUESTION}` : TIME_QUESTION;
 }
 
 // The lines below are prototype v4's wording (#235, #236, #237). There is no acknowledgement line
@@ -104,29 +104,32 @@ export function splittingLine(random: Random = Math.random): string {
   return pick(SPLITTING_LINES, random);
 }
 
-/** #521: a line a Companion has no version of yet. Nothing is invented in its place. */
+/** #521: a line a Companion has no version of yet. Kept for the screens that show a missing field. */
 export const NOT_WRITTEN_YET = "Not written yet";
 
 export type GoalLines = {
   /** The first opening; for the default Companion the dialogue still rotates its returning pool. */
   opening: string;
+  /** "" means no line: the dialogue shows nothing in its place (#543). */
   reaction: (shape: GoalShape, random?: Random) => string;
+  /** "" means no line (#543). */
   splittingLine: (random?: Random) => string;
 };
 
 /**
- * The dialogue's lines for one Companion (#521, #485). The pools above are the default Companion's
- * (Oppenheimer at a canyon at Jemez Springs: the opening, two reactions and the splitting lines
- * name his world), so they are the product default only. For any other Companion: the opening is
- * his current story's own opening, the reaction comes from the pool of the "specific" shape (the
- * two lines that name nothing of one world), and the splitting line, which he has no version of,
- * reads "Not written yet". Per-Companion pools are an open item for the owner.
+ * The dialogue's lines for one Companion (#521, #485, #543). The pools above are the default
+ * Companion's (Oppenheimer at a canyon at Jemez Springs: the opening, the reactions and the
+ * splitting lines are his), so they are the product default only. For any other Companion: the
+ * opening is his current story's own published opening ("Not written yet" while it is empty), and
+ * the reaction and the splitting line are empty, because no per-Companion source exists for them
+ * yet. The dialogue then shows the time question alone and no splitting slip. No Oppenheimer line
+ * appears in another Companion's flow.
  */
 export function goalLinesFor(voice: { opening: string } | null): GoalLines {
   if (!voice) return { opening: FIRST_OPENING, reaction: reactionFor, splittingLine };
   return {
     opening: voice.opening.trim() || NOT_WRITTEN_YET,
-    reaction: (_shape, random = Math.random) => pick(REACTIONS.specific, random),
-    splittingLine: () => NOT_WRITTEN_YET,
+    reaction: () => "",
+    splittingLine: () => "",
   };
 }

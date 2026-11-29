@@ -280,23 +280,24 @@ Each entry gives: **Frame** (page, sheet or state), **Purpose**, **Shows**, **Ca
 - **Shows:** the title "Companions" and a list of the Companions of Release 1, Oppenheimer and Moriarty, in a fixed order (OTHER-COMPANIONS). Each card has a portrait, a name, three tags and one line in the Companion's own voice. One **Enter** button is pinned below the list, above the tab bar. No stage, particles, roster strip, dossier panel, count, "new" marker or "Last Observed".
 - **Can do and leads to:**
   - Tap a card to select it, one at a time. Nothing is selected on entry and Enter is inactive until a choice is made.
-  - **Enter** with Oppenheimer selected opens CPAGE. Enter with Moriarty selected opens the goal dialogue (GD1) directly, or CPAGE-S (see Open questions, item 7).
+  - **Enter** opens the selected Companion's Life Path (CPAGE). A Companion who has stories but is not public shows Enter only to admins and writers, with the note "Preview. He is not public yet: only admins and writers can enter him."; for everyone else Enter is inactive with "His stories are not ready yet." CPAGE-S is still an open question (Open questions, item 7).
 - **System back:** goes to Home.
 - **States:** the sources do not define loading, error or offline behaviour here. A Companion with no story yet shows a plain notice that it is not available.
 
-#### CPAGE · Oppenheimer, Life Path
+#### CPAGE · A Companion's Life Path
 
-- **Frame:** child page of Companions with a ‹ "Back to Companions" and the heading "Oppenheimer"; with the tab bar (section 3.2). It opens scrolled to the current card.
+- **Frame:** child page of Companions with a ‹ "Back to Companions", the heading his short name and the address `/companions/<id>`; with the tab bar (section 3.2). It opens scrolled to the current card.
 - **Purpose:** show his life as a path of stories and start the next one.
 - **Shows:** a plain ruler with ticks and a marker and no fill, and a list of rows with every story of the path. Shape carries the state of each row:
   - Finished (you finished it): solid dot and ›, the story title and his past-tense line. Tappable.
+  - A story line that is not published yet reads "Not written yet".
   - Current (exactly one): heavy ring, a card with his first-person line, and the **Begin** button.
   - The stored past-tense and present-tense lines are not fixed; they wait for Yue's inner-thoughts framework. Today (main) the rows show the story's goal sentence; nothing new is built until the framework exists (STORY-LINES-LATER).
   - The other stories of the path: all 26 chapters are shown with their titles, grouped under named periods, with no dates or ages (PERIODS, DATES-ADMIN-ONLY). Chapters ahead of the current one are visible but not tappable, play is in order, and none is marked locked or "coming soon".
   - New users start at chapter 1. No marker of any kind is shown for scenes or key moments on the rows or on the current card. No totals, future dates or source labels.
   - A fixed **Talk with him** entry (a small secondary button) under the header, once the user has finished at least one Goal with this Companion and only while the prompt `free_reply` has an active version; never for a Companion without story data (FREE-CHAT).
 - **Can do and leads to:**
-  - **Begin** opens GD1.
+  - **Begin** opens GD1 for this Companion.
   - **Talk with him** opens FREE-CHAT.
   - A finished row opens the record of that story (a screen that is not in this set; Open questions, item 9).
   - **‹** returns to COMP.
@@ -319,11 +320,13 @@ Each entry gives: **Frame** (page, sheet or state), **Purpose**, **Shows**, **Ca
 - **Shows:** the place of the furthest story the user has begun (a Goal with a plan for it) or finished; a story that only shows Begin does not count. What he knows follows that story; after his last story he knows his whole life. The saved conversation is shown when the screen opens, with no divider between earlier and new messages. His replies are on slips, the user's messages in bubbles, as on R1-C. On the first visit the thread is empty and he does not write first. No chapter number, "he remembers up to" text, mood label, message limit or counter. The event is over and he speaks looking back; the mood is only in his tone.
 - **Can do and leads to:** send a message; **‹ Back** returns to the screen that opened it (CPAGE, CPAGE-S or END).
 - **System back:** same as ‹ Back.
-- **States:** every message passes the safety layer (keyword check, then the classifier) before any model call or save; crisis text opens S1 and is not kept. His reply is written live (prompt `free_reply`) and passes the rest chat checks, with the spoiler check against the stories after his Last seen story; a failing reply is generated again within the time limit, then the failure message with **Retry** (NO-BACKUP, FAIL-SCREEN), and nothing is saved until a reply passes. If the saved history cannot be read, the failure message with **Retry** is shown and there is no text box. Silent safeguards limit the length of a message and the history sent to the AI. The page is not found while the entry would not show.
+- **States:** every message passes the safety layer (keyword check, then the classifier) before any model call or save; crisis text opens S1 and is not kept. His reply is written live (prompt `free_reply`) and passes the free chat's own checks (JSON, not empty, no Chinese characters, no failure wording or AI words, a silent length safeguard; none of the rest chat's line rules, #545) and CHAT-USER-WORD, with the spoiler check against the stories after his Last seen story; a failing reply is generated again within the time limit, then the failure message with **Retry** (NO-BACKUP, FAIL-SCREEN), and nothing is saved until a reply passes. If the saved history cannot be read, the failure message with **Retry** is shown and there is no text box. Silent safeguards limit the length of a message and the history sent to the AI. The page is not found while the entry would not show.
 
 ### 4.3 Goal dialogue
 
 The goal dialogue is one chat-style page that grows downward. He speaks first, from inside his own afternoon, and asks one question at a time. The user answers with typed text for the goal, a slider for the time (TIME-SLIDER) and chips for the split question. The page has a header with ‹, his portrait and his name, a thread that scrolls, and a dock at the bottom that stays put (prototype version 4). The boundary is built into the product: the number of turns is counted on the server, the input box disappears when the plan appears, the split question has chips only, and he does not react to any change the user makes to the plan.
+
+The dialogue header shows the session's Companion. For a Companion without his own dialogue lines, the opening is his current story's published opening ("Not written yet" while it has none), the time question comes alone with no reaction, and no splitting line is shown; nothing of Oppenheimer's lines appears. Per-Companion pools are an open item (#543).
 
 The dialogue has at most three turns, in this order: the goal, the time, and whether to split the goal into finer Steps; there is no follow-up question for a vague goal, because the planning prompt makes a vague goal concrete. The goal is free text. There is no restriction on what a goal can be and no list of unsupported kinds. His lines come from authored pools; they are fixed lines written for the app (APP-TEXT), not stored text under NO-BACKUP (FIXED-LINES). The goal text goes to the AI for exactly two purposes, classifying the shape of the goal and splitting it into Steps (the planning prompt of the AI workflow), and not to the writing of his lines. A returning user who already has a Goal with this Companion sees a shorter opening: one line that is the question itself (a variant of GD1, not a separate screen).
 
@@ -569,7 +572,7 @@ The dialogue has at most three turns, in this order: the goal, the time, and whe
 - **Frame:** full page, no tab bar, no ‹. It is a destination.
 - **Purpose:** close the session with his last line and the user's finished Steps.
 - **Shows:** his closing line, one thing he leaves hanging that is about himself, and the user's Steps as a plain list. The closing line is made ahead with the story's cards, published with them and read by a person afterwards (CLOSING-AHEAD, PUBLISH-FIRST); it passes the spoiler check and the banned style words check before publishing (LEAK-BY-PART, SAFETY-PREMADE); if it cannot be loaded, the failure screen with **Retry** is shown (CLOSING-FAIL); it is 1 to 3 sentences and at most 45 words (LEN-CARD), and tells what happened to him that day and how he feels about it, without counting the user's pauses or judging the user (END-TONE). With a published closing line, the story's published carry line is the thing he leaves hanging: it sits directly under the closing line, on its own slip in his voice, as prototype END places the carried line; a story without a published carry line shows the closing line alone, with no live call for the carry line (CARRY-ON-END). A one-time Goal has moved to Done automatically. There is no list of merged key moments (NO-MERGED-MOMENTS). No percentage, badge, score, total time, "3/3" or "Keep going!". The toast "Step done" with Undo is shown on arrival (section 3.9).
-- **Can do and leads to:** **Next** opens CPAGE with the next story current. It is offered only to the first finisher of a story. **Talk with him** (a secondary button between Next and Home, under the rule of the CPAGE entry, once the run is finished) opens FREE-CHAT, whose ‹ Back returns to this summary (FREE-CHAT). **Home** opens Home. **Undo** returns to the last Step.
+- **Can do and leads to:** **Next** opens CPAGE, the Life Path of the session's Companion, with the next story current. It is offered only to the first finisher of a story. **Talk with him** (a secondary button between Next and Home, under the rule of the CPAGE entry, once the run is finished) opens FREE-CHAT, whose ‹ Back returns to this summary (FREE-CHAT). **Home** opens Home. **Undo** returns to the last Step.
 - **System back:** goes to Home.
 - **States:** a user who finishes a story that was already played, or when nothing further is playable, sees **Home** only. If the closing line cannot be shown, no other text stands in: the failure screen with **Retry** is shown (NO-BACKUP, FAIL-SCREEN, CLOSING-FAIL). The summary has no clock.
 

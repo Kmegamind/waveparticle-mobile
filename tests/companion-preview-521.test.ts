@@ -297,10 +297,11 @@ describe("#521 the Life Path and the goal dialogue for any Companion", () => {
   it("test_521_the_goal_dialogue_never_shows_oppenheimers_own_lines_for_another_companion", () => {
     const other = goalLinesFor({ opening: "" });
     expect(other.opening).toBe(NOT_WRITTEN_YET);
-    expect(other.splittingLine()).toBe(NOT_WRITTEN_YET);
+    // #543: no Oppenheimer line at all; the lines with no per-Companion source are empty.
+    expect(other.splittingLine()).toBe("");
     for (const shape of ["specific", "vague", "big"] as const) {
       for (const random of [0, 0.99]) {
-        expect(other.reaction(shape, () => random)).not.toMatch(/canyon|site|ride|Dudley/i);
+        expect(other.reaction(shape, () => random)).toBe("");
       }
     }
     expect(goalLinesFor({ opening: "Invented opening. What are you working on?" }).opening).toBe(
