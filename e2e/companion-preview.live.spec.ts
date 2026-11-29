@@ -55,6 +55,7 @@ test("test_521_ac1_an_admin_plays_a_whole_run_with_snape_before_he_is_public", a
     await expect(dialogue.locator(".try-slip").first()).toHaveText("Not written yet");
     await expect(dialogue).not.toContainText(/Jemez|canyon|Dudley|McMillan/);
     await page.getByLabel("Your goal").fill("Read the paper on scattering");
+    await page.getByRole("button", { name: "Send" }).click();
     await page.getByRole("button", { name: "Just split it" }).click();
     await expect(page.getByRole("group", { name: "Your steps" })).toBeVisible({ timeout: 15_000 });
     await page.getByRole("button", { name: "Start", exact: true }).click();

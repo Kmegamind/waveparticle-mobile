@@ -53,7 +53,7 @@ test("#30 AC1 AC3 AC4 /try Begin opens the dialogue; he speaks first; the input 
   await expect(page.locator(".try-slip").first()).toContainText("What are you working on?");
   await expect(page.getByRole("button", { name: "Continue" })).toHaveCount(0);
   await expect(page.getByText("Your goal", { exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Just split it" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Just split it" })).toHaveCount(0);
   await noHorizontalScroll(page);
 });
 
@@ -61,8 +61,7 @@ test("#30 GD1 an empty goal shows a hint and stays on the opening", async ({ pag
   await openDialogue(page);
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Write one line first")).toBeVisible();
-  await page.getByRole("button", { name: "Just split it" }).click();
-  await expect(page.getByText("Write one line first")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Just split it" })).toHaveCount(0);
   await expect(plan(page)).toHaveCount(0);
 });
 
@@ -131,15 +130,31 @@ test("#33 AC2 Split it finer gives more Steps", async ({ page }) => {
   await expect(plan(page)).toContainText("4 steps · 60 min");
 });
 
-test("#35 AC3 #33 AC3 Just split it makes a 30 minute Plan without the split question", async ({
+test("#539 AC1 no Just split it on GD1, whatever is typed", async ({ page }) => {
+  await openDialogue(page);
+  await expect(page.getByRole("button", { name: "Just split it" })).toHaveCount(0);
+  await page.getByLabel("Your goal").fill("Revise chapter four");
+  await expect(page.getByRole("button", { name: "Just split it" })).toHaveCount(0);
+});
+
+test("#539 AC3 a chosen time and Send on GD2 still work", async ({ page }) => {
+  await openDialogue(page);
+  await sendGoal(page, "Write the methods section of my lab report");
+  await expect(page.getByRole("button", { name: "Just split it" })).toBeVisible();
+  await setTime(page, 45);
+  await expect(page.getByRole("button", { name: "Keep it broad" })).toBeVisible();
+});
+
+test("#35 AC3 #33 AC3 #539 AC2 Just split it on GD2 makes a 30 minute Plan without the time or split question", async ({
   page,
 }) => {
   await openDialogue(page);
   await page.getByLabel("Your goal").fill("Revise chapter four");
+  await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just split it" }).click();
   await expect(plan(page)).toContainText("· 30 min");
   await expect(page.getByRole("button", { name: "Split it finer" })).toHaveCount(0);
-  await expect(page.getByText("How long do you have?")).toHaveCount(0);
+  await expect(page.getByRole("slider", { name: "Your time" })).toHaveCount(0);
 });
 
 test("#35 AC2 Not sure sets 30 minutes with one reason", async ({ page }) => {
@@ -302,6 +317,7 @@ test("#38 GD-F a failed split speaks in the system voice and offers ways forward
 }) => {
   await openDialogue(page);
   await page.getByLabel("Your goal").fill("Write the report [fail-split]");
+  await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just split it" }).click();
 
   const alert = page.getByRole("alert").filter({ hasText: "That one wouldn’t split." });
@@ -324,6 +340,7 @@ test("#36 AC4 GD-N1 a one-Step Plan has no Step 1 of 1, no Remove and no nudge",
 }) => {
   await openDialogue(page);
   await page.getByLabel("Your goal").fill("Write the report [fail-split]");
+  await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just split it" }).click();
   await page.getByRole("button", { name: "Use one step" }).click();
 
@@ -536,18 +553,19 @@ test("#347 AC1 a goal turn lost on the network is sent again by Try again", asyn
   await expect(plan(page)).toContainText("45 min");
 });
 
-test("#347 AC1 Just split it lost on the network at the goal turn is sent again by Try again", async ({
+test("#347 AC1 a goal turn lost on the network is sent again by Try again, then Just split it works", async ({
   page,
 }) => {
   await openDialogue(page);
   await dropFirstTurn(page, "goal");
   await page.getByLabel("Your goal").fill("Revise chapter four");
-  await page.getByRole("button", { name: "Just split it" }).click();
+  await page.getByRole("button", { name: "Send" }).click();
   await expect(
     page.getByRole("alert").filter({ hasText: "That one wouldn’t split." }),
   ).toBeVisible();
 
   await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Just split it" }).click();
   await expect(plan(page)).toContainText("30 min");
 });
 

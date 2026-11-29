@@ -26,6 +26,7 @@ test("#32 AC6 Start on /try calls no server action, so nothing reaches the accou
   await page.goto("/try/goal");
   await expect(page.locator('main.try-dialogue[data-ready="true"]')).toBeVisible();
   await page.getByLabel("Your goal").fill("Revise chapter four");
+  await page.getByRole("button", { name: "Send" }).click();
   await page.getByRole("button", { name: "Just split it" }).click();
   await expect(page.getByRole("button", { name: "Start", exact: true })).toBeVisible();
 

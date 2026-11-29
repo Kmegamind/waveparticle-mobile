@@ -19,7 +19,7 @@ import { keywordOnlySafetyCheck, type SafetyCheck } from "@/lib/safety/check";
 import { goalHash, signDialogueToken, verifyDialogueToken, type DialogueState } from "./token";
 
 export const MAX_TURNS = 3;
-/** "Just split it" without a time, and "Not sure" (FLOW GD1, GD2). */
+/** "Just split it" without a time, and "Not sure" (FLOW GD2). */
 export const DEFAULT_MINUTES = 30;
 export const TOKEN_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 

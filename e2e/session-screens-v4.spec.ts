@@ -58,8 +58,6 @@ test.describe("goal dialogue", () => {
     await expect(page.getByRole("button", { name: "Send" })).toHaveCSS("border-radius", "14px");
     const dockBox = await box(dock(page));
     expect(dockBox.y + dockBox.height).toBeGreaterThan(776);
-    const link = await box(page.getByRole("button", { name: "Just split it" }));
-    expect(Math.abs(link.x + link.width / 2 - 195)).toBeLessThan(4);
   });
 
   test("#234 AC3 his slip leaves space on the right", async ({ page }) => {
@@ -84,7 +82,8 @@ test.describe("goal dialogue", () => {
       "border-radius",
       "12px",
     );
-    await expect(page.getByRole("button", { name: "Just split it" })).toHaveCount(0);
+    const link = await box(page.getByRole("button", { name: "Just split it" }));
+    expect(Math.abs(link.x + link.width / 2 - 195)).toBeLessThan(4);
   });
 
   test("#236 AC1 AC2 the answer reads 60 min and the choices are chips at the bottom", async ({
@@ -468,6 +467,7 @@ test.describe("the plan", () => {
   }) => {
     await openDialogue(page);
     await page.getByLabel("Your goal").fill("Write the report [fail-split]");
+    await page.getByRole("button", { name: "Send" }).click();
     await page.getByRole("button", { name: "Just split it" }).click();
     const alert = page.getByRole("alert", { name: "That one wouldn’t split." });
     await expect(alert.getByRole("heading", { name: "That one wouldn’t split." })).toBeVisible();
