@@ -29,8 +29,9 @@ const NOT_WRITTEN = <span className="admin-note">Not written yet</span>;
 const textList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
-// One story's fields (#309): title, period, goal sentence, "Who I am", opening and Life Path
-// description, each a draft until an admin publishes. The model-only inputs are shown read-only;
+// One story's fields (#309): title, period, goal sentence, "Who I am", opening, Life Path
+// description, and (#527) the made-ahead closing line and carry line, each a draft until an admin
+// publishes. The model-only inputs are shown read-only;
 // editing them comes later. The cards of the story are on ADM-06 (#304).
 export default async function AdminStoryFields({
   params,
@@ -48,7 +49,9 @@ export default async function AdminStoryFields({
   const story = data.stories.find((row) => row.id === storyId);
   if (data.ok && (!companion || !story)) notFound();
   const fields =
-    companion && story ? storyFields(companion.key_code, story, data.stories, data.fields) : null;
+    companion && story
+      ? storyFields(companion.key_code, story, data.stories, data.fields, data.closingLines)
+      : null;
   const stage = inputs?.stageZero ?? {};
   const people = Object.entries(
     (stage.people ?? {}) as Record<string, { role?: unknown; line?: unknown }>,
@@ -97,6 +100,12 @@ export default async function AdminStoryFields({
                 role={role}
               />
             ))}
+            {data.closingLines ? null : (
+              <p className="admin-notice" role="alert">
+                The closing line and the carry line are not available yet: their database change has
+                not been applied.
+              </p>
+            )}
           </section>
           <section aria-labelledby="inputs-heading" className="admin-text">
             <h2 className="admin-story-part" id="inputs-heading">
@@ -152,8 +161,6 @@ export default async function AdminStoryFields({
                     ))}
                   </ol>
                 </dd>
-                <dt>Closing line and carried line</dt>
-                <dd>{NOT_WRITTEN}</dd>
               </dl>
             )}
             <p className="admin-history-note">Editing the model inputs comes later.</p>

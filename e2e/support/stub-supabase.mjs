@@ -180,13 +180,16 @@ const seededContentRows = () => {
   return {
     ...rows,
     companions: rows.companions.map((row) => ({ ...row, who: "" })),
-    stories: rows.stories.map((row) => ({ ...row, path: "" })),
+    stories: rows.stories.map((row) => ({ ...row, path: "", closing_line: "", carry_line: "" })),
   };
 };
 let contentRows = seededContentRows();
 /** Every version of every edited field (#309), as public.content_fields. */
 let contentFields = [];
-/** What get_story_content returns: without the two #309 columns, as the real function. */
+/**
+ * What get_story_content returns: without the two #309 columns and (#527) the carry line, as the
+ * real function; the published closing line is returned.
+ */
 const without = (row, column) =>
   Object.fromEntries(Object.entries(row).filter(([name]) => name !== column));
 /** The hosted API's row limit per request (Supabase's default max_rows), for the story tables. */
@@ -197,7 +200,10 @@ const storyContentDocument = () =>
   appDocument({
     ...contentRows,
     companions: contentRows.companions.map((row) => without(row, "who")),
-    stories: [...contentRows.stories.map((row) => without(row, "path")), ...drafted.stories],
+    stories: [
+      ...contentRows.stories.map((row) => without(without(row, "path"), "carry_line")),
+      ...drafted.stories,
+    ],
     storyInputs: [...contentRows.storyInputs, ...drafted.storyInputs],
   });
 
@@ -300,6 +306,8 @@ const STORY_COLUMN = {
   who: "who",
   opening: "opening",
   path: "path",
+  closing: "closing_line",
+  carry: "carry_line",
 };
 
 /** What a field key names and the text shown now (private.resolve_content_field), or null. */
@@ -319,7 +327,7 @@ function resolveField(key) {
       : null;
   }
   const storyKey = String(key).match(
-    /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path)$/,
+    /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry)$/,
   );
   if (!storyKey) return null;
   const companion = contentRows.companions.find((row) => row.key_code === storyKey[1]);

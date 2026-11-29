@@ -92,12 +92,14 @@ test("test_502_ac2_missing_story_fields_and_inputs_say_not_written_yet", async (
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Invented story 1");
   const fields = page.getByRole("region", { name: "Story fields" });
   // The goal sentence, "Who I am" and opening are drafts: the app shows nothing until published.
-  await expect(fields.getByText("Not written yet.")).toHaveCount(4);
+  // #527: the closing line and the carry line are story fields too, not written yet here.
+  await expect(fields.getByText("Not written yet.")).toHaveCount(6);
   await expect(fields).toContainText("Invented goal sentence 1.");
   await expect(fields).toContainText("Invented place 1. What are you working on?");
   const inputs = page.getByRole("region", { name: "Model inputs (read-only)" });
   await expect(inputs).toContainText("I kept an invented promise. (not confirmed yet)");
-  await expect(inputs.getByText("Not written yet")).toHaveCount(4);
+  // People, later words and the scene table (#527: the closing line moved to the story fields).
+  await expect(inputs.getByText("Not written yet")).toHaveCount(3);
 });
 
 test("test_502_ac3_phones_get_no_snape_card_and_cannot_enter_him", async ({ page, context }) => {

@@ -153,10 +153,16 @@ export function homeView(
   const completed = sessions
     .filter((session) => session.state === "completed")
     .sort((left, right) => sessionActivity(right).localeCompare(sessionActivity(left)));
+  // #527 review I1: only the newest finished session (one with its closing line) counts. A session
+  // that ended on a made-ahead closing line has no carried line, so Home shows none rather than an
+  // earlier story's (where the made-ahead carry line is shown is not decided, STORY-LINES-LATER).
+  const newestEnded = completed.find(
+    (session) =>
+      Boolean(session.closingLine) || session.lines.some((line) => line.kind === "closing"),
+  );
+  const newestCarried = newestEnded?.lines.find((line) => line.kind === "closing")?.text;
   const carriedLine =
-    completed
-      .map((session) => session.lines.find((line) => line.kind === "closing")?.text)
-      .find((text): text is string => typeof text === "string" && text.length > 0) ?? null;
+    typeof newestCarried === "string" && newestCarried.length > 0 ? newestCarried : null;
   const replay = goals
     .filter((goal) => goal.status === "done")
     .sort(newestFirst(sessions))
