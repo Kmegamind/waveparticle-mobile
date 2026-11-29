@@ -280,9 +280,14 @@ export function checkFreeLine(
 ): { ok: true; text: string } | { ok: false; rejectedRules: string[] } {
   const name = requireCompanionName(companionName, "checkFreeLine");
   // `cleanLine` drops a one-word label ("Ada: "). The free chat has no `name` rule to catch a
-  // longer one, so a label of several words of his name ("Ada Invented: ") is dropped here too.
+  // longer one, so a label of several words is dropped here too: words of his name, titles and
+  // initials, ending with a word of his name ("Ada Invented: ", "Professor Moriarty: ",
+  // "J. Robert Oppenheimer: ", "Dr. Jekyll: ").
   const nameWords = ownNameWords(name).map(escape).join("|");
-  const fullLabel = nameWords && new RegExp(`^(?:(?:${nameWords})\\s+)+(?:${nameWords}):\\s*`, "i");
+  const titles = [...TITLES].map(escape).join("|");
+  const fullLabel =
+    nameWords &&
+    new RegExp(`^(?:(?:${nameWords}|${titles}|\\p{L})\\.?\\s+)+(?:${nameWords}):\\s*`, "iu");
   const cleaned = cleanLine(raw, name);
   const text = fullLabel ? cleaned.replace(fullLabel, "").trim() : cleaned;
   const rejected: string[] = [];

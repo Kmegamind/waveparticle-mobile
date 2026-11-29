@@ -213,7 +213,10 @@ export type RestReviewInput = RestReplyInput & { draft: string };
  * the "Last seen" story; after his last story there are none. No round limit and no counter.
  */
 export type FreeReplyInput = {
-  /** The name of the Companion speaking, for the `name` check (#302). Required, no default (#468). */
+  /**
+   * The name of the Companion speaking: the prompt's `{{name}}` and the cleanup of his own-name
+   * label (the free chat has no `name` check, #545). Required, no default (#468).
+   */
   companionName: string;
   userMessage: string;
   /** Who he is (in the Last seen story), the place, its goal sentence and the era rule. */

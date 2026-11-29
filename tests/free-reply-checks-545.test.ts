@@ -92,6 +92,29 @@ describe("#545 AC1 free_reply passes natural replies the rest chat refused", () 
     const { result } = await live(reply(`${NAME}: I remember it — every hour of it.`));
     expect(result).toEqual({ source: "generated", text: "I remember it — every hour of it." });
   });
+
+  it("test_545_review_a_label_with_a_title_or_an_initial_is_dropped", () => {
+    const cases: [string, string][] = [
+      ["Professor Invented", "Professor Invented: I remember."],
+      ["Professor Invented", "Invented: I remember."],
+      ["J. Robert Invented", "J. Robert Invented: I remember."],
+      ["J. Robert Invented", "Robert Invented: I remember."],
+      ["Dr Invented", "Dr. Invented: I remember."],
+      [NAME, `"${NAME}: I remember."`],
+    ];
+    for (const [name, line] of cases) {
+      expect(checkFreeLine(line, name)).toEqual({ ok: true, text: "I remember." });
+    }
+    // A reply that only starts with a word of his name, or a title, keeps its words.
+    expect(checkFreeLine("Ada: Invented things, I did.", NAME)).toEqual({
+      ok: true,
+      text: "Invented things, I did.",
+    });
+    expect(checkFreeLine("Professor: I remember.", "Professor Invented")).toEqual({
+      ok: true,
+      text: "Professor: I remember.",
+    });
+  });
 });
 
 describe("#545 AC2 free_reply still fails what it must", () => {
