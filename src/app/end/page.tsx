@@ -35,7 +35,8 @@ async function EndContent({ searchParams }: Pick<PageProps<"/end">, "searchParam
       : null;
   // FREE-CHAT (#519): "Talk with him" between Next and Home, under the same rule as on CPAGE.
   // The last Done may still be on its way to the account, so this session counts as finished
-  // here; the screen shows the entry only once the run is finished (its closing line shown).
+  // here; the screen shows the entry only when finishing the run reports that the server holds a
+  // finished Goal with him (`talk`, owner decision 2026-11-29 on M-4 of #536).
   const companionId = view
     ? progress?.sessions.find((item) => item.id === view.sessionId)?.companionId
     : undefined;

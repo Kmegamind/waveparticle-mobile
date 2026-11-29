@@ -89,6 +89,24 @@ export function showTalkEntry(view: FreeChatView, promptActive: boolean): boolea
   return promptActive && freeChatOpen(view);
 }
 
+/**
+ * END's entry, checked again after the run is finished (owner decision 2026-11-29, M-4 of #536):
+ * the Companion of this session when the account's progress as the server holds it has a
+ * finished Goal with him and his story data, so the free chat page will open; otherwise null and
+ * the button stays hidden (the last Done may never have reached the server).
+ */
+export function endTalkCompanion(
+  content: StoryContent,
+  progress: AccountProgress,
+  sessionId: string,
+): string | null {
+  const session = progress.sessions.find((item) => item.id === sessionId);
+  if (!session) return null;
+  return freeChatOpen(freeChatView(content, progress, session.companionId))
+    ? session.companionId
+    : null;
+}
+
 /** His stories up to and including the Last seen one, one line each: "Title: goal sentence". */
 export function storySoFar(content: StoryContent, companionId: string, lastSeen: LastSeen): string {
   return storyIds(content, companionId)

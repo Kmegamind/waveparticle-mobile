@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import type { Companion, Story, StoryContent } from "@/lib/content/types";
 import type { FreeChatHistory, FreeChatMessage } from "@/lib/free-chat/history";
 import {
+  endTalkCompanion,
   freeChatBackHref,
   freeChatHref,
   freeChatOpen,
@@ -240,6 +241,29 @@ describe("#519 AC1 the entries", () => {
     expect(freeChatBackHref(COMPANION, id)).toBe(`/end?session=${id}`);
     expect(freeChatBackHref(COMPANION, undefined)).toBe("/companions/invented-one");
     expect(freeChatBackHref(COMPANION, "https://elsewhere.test")).toBe("/companions/invented-one");
+  });
+});
+
+describe("#519 owner decision M-4: END's entry needs the finished Goal on the server", () => {
+  it("test_519_m4_end_hides_the_button_when_the_server_has_no_finished_session", () => {
+    // The last Done never reached the server: the session is still open there.
+    const open = session("inv-one", "open");
+    expect(endTalkCompanion(content, progressOf(open), open.id)).toBeNull();
+    // A session that is not this account's (or not found) shows nothing either.
+    expect(
+      endTalkCompanion(content, FINISHED_ONE, "00000000-0000-4000-a000-00000000ffff"),
+    ).toBeNull();
+  });
+
+  it("test_519_m4_end_shows_the_button_when_the_server_holds_the_finished_session", () => {
+    const done = session("inv-one", "completed");
+    expect(endTalkCompanion(content, progressOf(done), done.id)).toBe(COMPANION);
+  });
+
+  it("test_519_m4_an_earlier_finished_goal_with_him_is_enough", () => {
+    const earlier = session("inv-one", "completed");
+    const open = session("inv-two", "open");
+    expect(endTalkCompanion(content, progressOf(earlier, open), open.id)).toBe(COMPANION);
   });
 });
 
