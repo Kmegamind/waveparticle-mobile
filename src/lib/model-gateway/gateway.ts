@@ -49,6 +49,8 @@ import type {
 
 /** Waiting time limit for one call, all attempts included. The real value is set by testing (TIME-LIMIT). */
 export const DEFAULT_TIME_LIMIT_MS = 12_000;
+/** Part of the rest chat time limit kept for call 2, the review, when one is active (#524). */
+export const REST_REVIEW_RESERVE_MS = 4_000;
 /** Most attempts per call within the time limit, so a provider that fails at once is not hammered. */
 export const DEFAULT_MAX_ATTEMPTS = 3;
 
@@ -192,11 +194,12 @@ export function createModelGateway(options: {
     key: PromptKey,
     build: (row: PromptRow) => { prompt: string; accept: (raw: string) => Attempt<T> },
     startedAt?: number,
+    reserve?: Promise<number>,
   ): Promise<T | GatewayFailure> {
     const started = Date.now();
     // Calls that make one message together (the two pause calls) share one time limit, counted
     // from when the message started (TIME-LIMIT, fix round 1 of #386).
-    const deadline = Math.min(started, startedAt ?? started) + timeLimitMs;
+    let deadline = Math.min(started, startedAt ?? started) + timeLimitMs;
     if (deadline <= started) {
       log({
         call,
@@ -216,10 +219,12 @@ export function createModelGateway(options: {
     try {
       // Reading the prompts counts against the call's time limit: a stalled read ends in the
       // failure screen, not in a page that waits forever.
-      const [row, hintsRow] = await withinTime(
-        Promise.all([options.prompts(key), options.prompts("retry_hints")]),
+      const [row, hintsRow, reserved] = await withinTime(
+        Promise.all([options.prompts(key), options.prompts("retry_hints"), reserve ?? 0]),
         deadline - Date.now(),
       );
+      // #524: time kept for the review call, known once its row is read.
+      deadline -= reserved;
       if (!row || !hintsRow) throw new PromptRowError([key]);
       ({ prompt, accept } = build(row));
       hints = hintsRow;
@@ -318,11 +323,26 @@ export function createModelGateway(options: {
       () => null,
     );
     const first: { accept?: (raw: string) => Attempt<Generated<LineResult>> } = {};
-    const draft = await run("rest_reply", "rest_reply", (row) => {
-      const built = BUILDERS.rest_reply(row, input);
-      first.accept = built.accept;
-      return built;
-    });
+    // #524: with an active review, call one (retries included) gets the limit minus 4 s, which
+    // call two keeps. With none, or on round 10 (no review), call one keeps the whole limit.
+    const reserve = input.lastRound
+      ? undefined
+      : reviewRow.then((row) =>
+          row && row.key === "rest_reply_review"
+            ? Math.min(REST_REVIEW_RESERVE_MS, Math.floor(timeLimitMs / 3))
+            : 0,
+        );
+    const draft = await run(
+      "rest_reply",
+      "rest_reply",
+      (row) => {
+        const built = BUILDERS.rest_reply(row, input);
+        first.accept = built.accept;
+        return built;
+      },
+      startedAt,
+      reserve,
+    );
     if (draft.source !== "generated" || !first.accept) return draft;
     // REST-ROUND-10 (owner decision 2026-11-28): the tenth reply is call one only, so the ending
     // that his work is going to fail is kept as written.

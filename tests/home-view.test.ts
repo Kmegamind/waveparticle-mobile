@@ -169,6 +169,38 @@ describe("#268 AC5 AC6 nothing in progress", () => {
     expect(view.carriedLine).toBe("I still carry the doubt.");
     expect(view.replay.map((item) => item.goalId)).toEqual(["d4", "d1", "d3"]);
 
+    // #527 review I1: the newest session ended on a made-ahead closing line (no carried line):
+    // Home shows no carried line, never the older story's.
+    const madeAhead = {
+      ...session(done[2], "completed", 1, []),
+      id: "made-ahead",
+      closingLine: "Invented made-ahead closing line.",
+      // Finished after the others (its last Done is the newest activity).
+      steps: [
+        {
+          id: "ma-ss0",
+          stepId: "ma",
+          position: 0,
+          openedAt: null,
+          doneAt: "2026-11-13T10:00:00.000Z",
+        },
+      ],
+    };
+    const afterMadeAhead = homeView(account(done, [older, finished, madeAhead]), seed.companions);
+    if (afterMadeAhead.kind !== "none") throw new Error(afterMadeAhead.kind);
+    expect(afterMadeAhead.carriedLine).toBeNull();
+    // A newer live session after it shows its own carried line again.
+    const liveAgain = {
+      ...session(done[1], "completed", 1, [
+        line("k2", null, "closing", "A newer live line.", "2026-11-14T10:00:00.000Z"),
+      ]),
+      id: "live-again",
+      closingLine: "Invented live closing line.",
+    };
+    const later = homeView(account(done, [older, finished, madeAhead, liveAgain]), seed.companions);
+    if (later.kind !== "none") throw new Error(later.kind);
+    expect(later.carriedLine).toBe("A newer live line.");
+
     const held = homeView(account([goal("h", "on_hold", ["One"])]), seed.companions);
     expect(held).toEqual({ kind: "none", carriedLine: null, replay: [], companions: [] });
   });

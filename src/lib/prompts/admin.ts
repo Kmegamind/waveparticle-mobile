@@ -6,7 +6,7 @@ import type {
   PromptWriteError,
 } from "@/lib/admin/prompt-editor-types";
 import { lineDiff, settingsText, type DiffLine } from "./diff";
-import { ALL_PROMPT_KEYS, PROMPT_KEYS, type PromptKey, type PromptRow } from "./repository";
+import { ALL_PROMPT_KEYS, type PromptKey, type PromptRow } from "./repository";
 
 // ADM-08 Prompts (#308, docs/decisions/0025): what the page lists and shows, and the writes behind
 // its buttons. Server code only. The rows come from public.list_prompt_versions(), which answers
@@ -105,7 +105,7 @@ const stateOf = (row: PromptVersionRow): PromptVersionState =>
 
 /** The prompts in the gateway's order, each with its active version and any newer draft. */
 export function promptList(rows: PromptVersionRow[]): PromptListRow[] {
-  return PROMPT_KEYS.map((key) => {
+  return ALL_PROMPT_KEYS.map((key) => {
     const { active, draft } = versionsOf(key, rows);
     return {
       key,

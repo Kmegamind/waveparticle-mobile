@@ -57,6 +57,17 @@ function companionOf(value: unknown): Companion {
   };
 }
 
+/**
+ * #527: a story's published closing line, or null when none is published ("" from the database)
+ * or the column does not exist yet (the document then has no closing_line).
+ */
+function closingLineOf(value: Row, where: string): string | null {
+  const line = value.closing_line;
+  if (line === undefined || line === null) return null;
+  if (typeof line !== "string") throw new Error(`${where}: closing_line is not text`);
+  return line.trim() === "" ? null : line.trim();
+}
+
 function storyOf(value: unknown): Story {
   if (!isRow(value)) throw new Error("a story is not a row");
   const where = `story ${String(value.id)}`;
@@ -64,6 +75,7 @@ function storyOf(value: unknown): Story {
   if (!isRow(inputs)) throw new Error(`${where} has no inputs`);
   if (typeof value.sequence !== "number") throw new Error(`${where}: sequence`);
   if (!isRow(inputs.stage_zero)) throw new Error(`${where}: stage_zero`);
+  const closingLine = closingLineOf(value, where);
   return {
     id: text(value, "id", where),
     companionId: text(value, "companion_id", where),
@@ -73,6 +85,8 @@ function storyOf(value: unknown): Story {
     goalShort: text(value, "goal_short", where),
     who: text(value, "who", where),
     opening: text(value, "opening", where),
+    // Absent when none is published, so a story without one reads exactly as before.
+    ...(closingLine ? { closingLine } : {}),
     inputs: {
       goal: text(inputs, "goal", where),
       facts: list(inputs.facts, `${where} facts`, isFact),

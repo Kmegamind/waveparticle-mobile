@@ -77,6 +77,11 @@ export type Story = {
   who: string;
   /** The goal dialogue's first line: where he is, then the one question. */
   opening: string;
+  /**
+   * #527: the published made-ahead closing line END shows instead of a live one; null (or absent)
+   * when none is published, and before the closing line columns exist.
+   */
+  closingLine?: string | null;
   inputs: StoryInputs;
 };
 
