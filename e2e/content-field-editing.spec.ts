@@ -439,6 +439,106 @@ test("test_442_review_header_publish_takes_only_the_open_tab", async ({ page, co
   await expect(fieldOf(page, key).getByRole("status")).toHaveText("Published v2.");
 });
 
+/** #527: a finished account session of two Steps on one of Oppenheimer's stories. */
+function finishedSession(storyId: string) {
+  const goal = crypto.randomUUID();
+  const session = crypto.randomUUID();
+  const steps = [crypto.randomUUID(), crypto.randomUUID()];
+  const now = new Date().toISOString();
+  return {
+    session,
+    tables: (userId: string) => ({
+      goals: [
+        {
+          id: goal,
+          user_id: userId,
+          title: "Write the report",
+          text: "Write the report",
+          status: "done",
+          kind: "one_time",
+          created_at: now,
+          updated_at: now,
+        },
+      ],
+      steps: steps.map((id, position) => ({
+        id,
+        goal_id: goal,
+        position,
+        title: position === 0 ? "Outline" : "Draft",
+        description: null,
+        minutes: 15,
+      })),
+      sessions: [
+        {
+          id: session,
+          goal_id: goal,
+          user_id: userId,
+          state: "completed",
+          companion_id: "oppenheimer",
+          story_id: storyId,
+          seed: "s",
+          step_count: 2,
+          started_at: now,
+          last_active_at: now,
+          completed_at: now,
+        },
+      ],
+      session_steps: steps.map((stepId, position) => ({
+        id: crypto.randomUUID(),
+        session_id: session,
+        step_id: stepId,
+        position,
+        opened_at: now,
+        done_at: now,
+      })),
+    }),
+  };
+}
+
+// #527: the made-ahead closing line is a story field: drafted, published (with Publish history)
+// in the admin's story page, then shown on END. This project has no model, so a story without a
+// published closing line fails on END exactly as it does today without a model.
+test("test_527_ac1_ac2_a_published_closing_line_is_shown_on_end", async ({ page, context }) => {
+  const line = "Invented made-ahead closing line: I put the medal in a drawer.";
+  const finished = finishedSession("fermi-award");
+  await signIn(context, baseUrlOf(page), finished.tables, { contentRole: "admin" });
+  await page.goto("/admin/companions/oppenheimer/stories/fermi-award");
+  const key = "opp.fermi-award.closing";
+  await expect(fieldOf(page, key)).toContainText("Closing line");
+  await expect(fieldOf(page, key)).toContainText("Not written yet.");
+  await expect(fieldOf(page, "opp.fermi-award.carry")).toContainText("Carry line");
+  await save(page, key, line);
+  await expect(fieldOf(page, key).getByRole("status")).toHaveText(
+    "Draft v1 saved. The app still shows the published text.",
+  );
+  await fieldOf(page, key).getByRole("button", { name: "Publish v1" }).click();
+  await expect(fieldOf(page, key).getByRole("status")).toHaveText("Published v1.");
+  expect(((await appStory("fermi-award")) as { closing_line?: string }).closing_line).toBe(line);
+
+  await page.goto("/admin/publish-history");
+  await expect(page.getByText(key).first()).toBeVisible();
+
+  await page.goto(`/end?session=${finished.session}`);
+  const end = page.locator('main.end-page[data-ready="true"]');
+  await expect(end.getByTestId("closing-line")).toHaveText(line);
+  // The carry line is stored and edited only: END shows no carried line with a made-ahead one.
+  await expect(end.getByTestId("carry-line")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("closing-line")).toHaveText(line);
+});
+
+test("test_527_ac2_a_story_without_a_published_closing_line_behaves_as_today", async ({
+  page,
+  context,
+}) => {
+  const finished = finishedSession("trinity");
+  await signIn(context, baseUrlOf(page), finished.tables);
+  await page.goto(`/end?session=${finished.session}`);
+  // No model in this project: the live call cannot run, as before #527.
+  await expect(page.locator('main.end-page[data-state="failed"]')).toBeVisible();
+  await expect(page.getByTestId("closing-line")).toHaveCount(0);
+});
+
 test("test_442_review_a_writer_cannot_publish_a_field", async ({ page, context }) => {
   const account = await signIn(context, baseUrlOf(page), undefined, { contentRole: "writer" });
   await storeDraft(account.token, "chr.mor.tags", "Cold · Patient");

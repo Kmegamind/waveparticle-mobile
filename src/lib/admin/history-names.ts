@@ -19,6 +19,8 @@ const STORY_FIELDS: Record<string, string> = {
   who: "Who I am",
   opening: "Opening",
   path: "Life Path description",
+  closing: "Closing line",
+  carry: "Carry line",
 };
 
 const kindLabel = (kind: string) =>

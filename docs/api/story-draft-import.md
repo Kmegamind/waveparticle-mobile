@@ -87,4 +87,23 @@ Needs `supabase/migrations/20261211000000_story_switch_stage_zero.sql` (`docs/de
 ## Admin pages
 - `/admin/stories?companion=<id>` lists that Companion's stories by Life Path period (Oppenheimer without the parameter); `/admin/stories/<story>` opens a story of any Companion, with the breadcrumb back to its Companion's list. Parts and cards are filtered by the Companion's story ids in the database and read page by page (1000 rows per request), so the API's row limit never cuts a list short.
 - When none of the shown cards was ever published, the notice reads "Imported as drafts" instead of "Published first, read afterwards".
-- The story fields page shows "Not written yet" for a missing input: no people, no later words or scene table (the pause and rest-chat inputs), an empty key line, and the closing and carried line (no table yet).
+- The story fields page shows "Not written yet" for a missing input: no people, no later words or scene table (the pause and rest-chat inputs) and an empty key line. #527: the closing line and the carry line are story fields now ("Closing line", "Carry line"), each "Not written yet." until one is published.
+
+## Closing lines and carry lines (#527, `docs/decisions/0043`)
+Needs `supabase/migrations/20261212000000_story_closing_lines.sql`.
+
+```
+node scripts/content/import-drafts.mjs <export folder> --closing-lines               # the SQL
+node scripts/content/import-drafts.mjs <export folder> --closing-lines --dry-run     # stops with its report
+node scripts/content/import-drafts.mjs <export folder> --closing-lines --check       # read only, by md5
+node scripts/content/import-drafts.mjs <export folder> --closing-lines --undo        # the undo SQL
+node scripts/content/import-drafts.mjs <export folder> --closing-lines --undo --dry-run   # stops with its report
+```
+
+- **Export.** `app/companion.json` (id, name and key code must match `companions.json`) and `app/closing_lines.json`: `{ "<story id>": { "closing_line": "...", "carry_line": "..." } }`. Run it once per Companion folder that has the file (Snape's and Oppenheimer's now). The same repository refusal applies. Refused, with nothing printed: a missing or empty file, a story id that is not a slug, an empty line, a closing line over 600 or a carry line over 300 characters (the admin's limits). Each line is stored without the spaces around it.
+- **Guards.** Before any write: the migration is applied (`stories.closing_line` exists), the Companion is in the database, and every story of the file is one of his stories there.
+- **What it writes: `content_fields` only**, keys `<code>.<story>.closing` and `<code>.<story>.carry`, as drafts (`published` false, `created_by` null). Nothing is published and no published version changes. The same rules as the cards of `--keep-published`: a key whose newest version holds the file's text is left alone (a second run changes nothing); its own draft (no editor, never published, above the last published version) is rewritten; a new text over a published version or an earlier version becomes a new draft version; **an editor's unpublished draft is kept** (`kept: editor draft`); its own drafts of keys the file no longer has are removed.
+- **Dry run report** (an error that starts "Dry run: nothing was changed."): stories and lines in the file, drafts added, changed and removed, lines of the file that are drafts after the run, lines already published with this text, **published rows changed (always 0)**, **lines phones read, changed (always 0)**, `kept: editor draft` and one `editor draft kept: <key>` line per key.
+- **Check.** One row per key of the file or of his closing and carry fields: `ok, draft`, `ok, published`, `ok, published before (rolled back past)`, `kept: editor draft`, `missing`, `differs from the file (a later edit in the admin, or a changed export)`, `only in the database, not in the file`. Keys only, never a text.
+- **Undo.** Removes this import's own drafts of the file's stories, nothing else: published versions, versions published before and editors' drafts stay. A published line is taken back in the admin (Roll back) or by the migration's undo. Its dry run reports `drafts removed` and `published lines left`.
+- **Publish.** On `/admin/companions/<id>/stories/<story>` each line is a field with Save draft, Publish and Roll back, and a Publish history row (kind `story_field`, named "<story> · Closing line" or "Carry line"). The checks of every story field apply (a year, a date or an age is refused). Publish writes `stories.closing_line` or `stories.carry_line`; `get_story_content` returns `closing_line` only, so END shows it (`docs/api/summary-finish-run.md`). The carry line is stored and edited only; where it is shown is not decided yet (STORY-LINES-LATER).

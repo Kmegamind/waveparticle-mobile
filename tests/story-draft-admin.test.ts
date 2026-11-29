@@ -219,10 +219,14 @@ describe("#502 AC2 the Stories pages read any Companion", () => {
 describe("#502 AC2 missing inputs say Not written yet", () => {
   it("test_502_ac2_the_story_fields_page_marks_the_inputs_that_do_not_exist", () => {
     const page = read("src/app/admin/companions/[id]/stories/[story]/page.tsx");
-    // People, later words, the scene table (pause and rest-chat inputs) and the closing line.
+    // People, later words and the scene table (pause and rest-chat inputs). #527: the closing
+    // line and the carry line are story fields now (a field never written says "Not written yet.").
     expect(page).toContain("NOT_WRITTEN");
     expect(page).toMatch(/Scene table \(pause and rest-chat inputs\)/);
-    expect(page).toMatch(/Closing line and carried line/);
+    expect(page).not.toMatch(/Closing line and carried line/);
+    expect(read("src/lib/content-fields/pages.ts")).toMatch(
+      /"closing", "closing_line", "Closing line"/,
+    );
     expect(read("src/app/admin/companions/field-editor.tsx")).toContain('"Not written yet."');
   });
 });

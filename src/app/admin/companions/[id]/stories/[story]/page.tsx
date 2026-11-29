@@ -29,8 +29,9 @@ const NOT_WRITTEN = <span className="admin-note">Not written yet</span>;
 const textList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
-// One story's fields (#309): title, period, goal sentence, "Who I am", opening and Life Path
-// description, each a draft until an admin publishes. The model-only inputs are shown read-only;
+// One story's fields (#309): title, period, goal sentence, "Who I am", opening, Life Path
+// description, and (#527) the made-ahead closing line and carry line, each a draft until an admin
+// publishes. The model-only inputs are shown read-only;
 // editing them comes later. The cards of the story are on ADM-06 (#304).
 export default async function AdminStoryFields({
   params,
@@ -152,8 +153,6 @@ export default async function AdminStoryFields({
                     ))}
                   </ol>
                 </dd>
-                <dt>Closing line and carried line</dt>
-                <dd>{NOT_WRITTEN}</dd>
               </dl>
             )}
             <p className="admin-history-note">Editing the model inputs comes later.</p>

@@ -6,7 +6,17 @@ import { datesProblems } from "@/lib/content/dates";
 // (PERIODS, DATES-ADMIN-ONLY). Pure: no database, no React.
 
 export const COMPANION_FIELDS = ["name", "tags", "who", "period"] as const;
-export const STORY_FIELDS = ["title", "period", "goal", "who", "opening", "path"] as const;
+// #527: "closing" and "carry" are the made-ahead closing line and carry line of a story.
+export const STORY_FIELDS = [
+  "title",
+  "period",
+  "goal",
+  "who",
+  "opening",
+  "path",
+  "closing",
+  "carry",
+] as const;
 export type CompanionField = (typeof COMPANION_FIELDS)[number];
 export type StoryField = (typeof STORY_FIELDS)[number];
 
@@ -25,13 +35,16 @@ export const FIELD_LIMITS = {
   goal: 400,
   opening: 600,
   path: 400,
+  closing: 600,
+  carry: 300,
 } as const;
 
 /** The goal dialogue's question that every opening ends with (scripts/content/content-files.mjs). */
 export const OPENING_QUESTION = "What are you working on?";
 
 const COMPANION_KEY = /^chr\.([a-z]{2,8})\.(name|tags|who|period\.([1-9][0-9]{0,2}))$/;
-const STORY_KEY = /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path)$/;
+const STORY_KEY =
+  /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry)$/;
 
 export function parseFieldKey(key: string): FieldKey | null {
   if (typeof key !== "string") return null;

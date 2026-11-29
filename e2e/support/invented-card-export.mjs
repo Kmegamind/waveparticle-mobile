@@ -120,3 +120,32 @@ export function writeInventedCardExport({
   }
   return base;
 }
+
+/** #527: the invented closing line and carry line of a story. */
+export const newClosingLine = (storyId) => `Invented closing line of ${storyId}.`;
+export const newCarryLine = (storyId) => `Invented carry line of ${storyId}.`;
+
+/**
+ * #527: an INVENTED closing-lines export (app/companion.json and app/closing_lines.json, the shape
+ * of the story pipeline's `characters/<id>/export/app/closing_lines.json`) in the system's
+ * temporary directory, outside the repository. Returns its path.
+ * @param {{ companionId?: string, storyIds: string[], change?: (lines: Record<string, any>) => void }} options
+ */
+export function writeInventedClosingLines({ companionId = "oppenheimer", storyIds, change }) {
+  const own = JSON.parse(readFileSync(path.join(repo, "src/content/companions.json"), "utf8")).find(
+    (row) => row.id === companionId,
+  );
+  if (!own) throw new Error(`no Companion ${companionId}`);
+  const lines = Object.fromEntries(
+    storyIds.map((id) => [id, { closing_line: newClosingLine(id), carry_line: newCarryLine(id) }]),
+  );
+  change?.(lines);
+  const base = mkdtempSync(path.join(tmpdir(), "wp-invented-closing-"));
+  mkdirSync(path.join(base, "app"), { recursive: true });
+  writeFileSync(
+    path.join(base, "app", "companion.json"),
+    JSON.stringify({ ...own, line: "Invented export line." }, null, 2),
+  );
+  writeFileSync(path.join(base, "app", "closing_lines.json"), JSON.stringify(lines, null, 2));
+  return base;
+}

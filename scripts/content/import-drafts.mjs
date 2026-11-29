@@ -57,6 +57,16 @@
 // editor's text (#522 review). The undo removes only the import's drafts, refuses stories that
 // are not this Companion's, and waits until any switch-over of these stories was undone. Every
 // dry run stops with its report as an error, because the SQL editor shows only the last result.
+//
+// Closing lines (#527). With --closing-lines the export folder needs only app/companion.json and
+// app/closing_lines.json ({ "<story id>": { "closing_line": ..., "carry_line": ... } }); every
+// story must already be his in the database, and migration 20261212000000 applied. Each line
+// becomes a draft of the story field <code>.<story>.closing or .carry in content_fields, by the
+// same rules as the cards above (its own drafts rewritten, an editor's draft kept, nothing
+// published). An admin publishes each line on the admin's story page (Publish history as for
+// every story field); END then shows the published closing line. The carry line is stored and
+// edited only. Run it once per Companion folder that has the file:
+//   node scripts/content/import-drafts.mjs <export folder> --closing-lines [--dry-run | --check | --undo [--dry-run]]
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -1151,6 +1161,295 @@ export function keepPublishedUndoSql(rows, { dryRun = false } = {}) {
   ].join("\n");
 }
 
+// ---- #527: closing lines ---------------------------------------------------------------------
+
+/** The two story fields of app/closing_lines.json, their content_fields names and limits (FIELD_LIMITS). */
+export const CLOSING_FIELDS = [
+  { source: "closing_line", field: "closing", limit: 600 },
+  { source: "carry_line", field: "carry", limit: 300 },
+];
+
+/**
+ * #527: reads app/companion.json and app/closing_lines.json ({ "<story id>": { closing_line,
+ * carry_line } }) for the --closing-lines mode. The Companion must be in companions.json with the
+ * same id, name and key code. Each line is stored without the spaces around it, as the admin saves
+ * it. Throws with one line per problem; nothing is printed then.
+ * @param {string} folder
+ * @param {{ repo?: string }} [options]
+ */
+export function readClosingLineExport(folder, { repo = REPO } = {}) {
+  const base = outsideRepository(folder);
+  const problems = [];
+  const exported = readJson(base, path.join("app", "companion.json"), problems);
+  const file = path.join("app", "closing_lines.json");
+  const lines = readJson(base, file, problems);
+  if (problems.length > 0) throw new Error(refusal(problems));
+  const companions = JSON.parse(readFileSync(path.join(repo, COMPANIONS_FILE), "utf8"));
+  const own = companions.find((row) => row.id === exported?.id);
+  if (!own) throw new Error(refusal([`no Companion ${exported?.id} in ${COMPANIONS_FILE}`]));
+  if (exported.keyCode !== own.keyCode) {
+    problems.push(
+      `keyCode ${exported.keyCode} does not match ${own.keyCode} in ${COMPANIONS_FILE}`,
+    );
+  }
+  if (exported.name !== own.name)
+    problems.push(`app/companion.json: name differs from ${COMPANIONS_FILE}`);
+  if (!isRow(lines) || Object.keys(lines).length === 0) {
+    problems.push(`${file}: no stories`);
+    throw new Error(refusal(problems));
+  }
+  const rows = [];
+  const stories = [];
+  for (const [id, entry] of Object.entries(lines)) {
+    if (!SAFE_ID.test(id)) {
+      problems.push(`${id}: the story id is not a slug`);
+      continue;
+    }
+    if (!isRow(entry)) {
+      problems.push(`${id}: not an object with closing_line and carry_line`);
+      continue;
+    }
+    stories.push({ id });
+    for (const { source, field, limit } of CLOSING_FIELDS) {
+      const text = entry[source];
+      if (!filled(text)) problems.push(`${id}: ${source} is empty`);
+      else if (text.trim().length > limit)
+        problems.push(`${id}: ${source} is longer than ${limit} characters`);
+      else
+        rows.push({
+          key: `${own.keyCode}.${id}.${field}`,
+          story_id: id,
+          field,
+          body: text.trim(),
+        });
+    }
+  }
+  if (problems.length > 0) throw new Error(refusal(problems));
+  return { companion: { id: own.id, key_code: own.keyCode }, stories, lines: rows };
+}
+
+/** The lines of the file as a temporary table (dropped at the end). */
+function closingLineTable(rows, { bodies = true } = {}) {
+  const values = rows.lines.map(
+    (line) =>
+      `  (${literal(line.key)}, ${literal(line.story_id)}, ${literal(line.field)}, ${bodies ? quote(line.body) : `'${md5(line.body)}'`})`,
+  );
+  return [
+    `create temporary table import_lines (key text primary key, story_id text not null, field text not null, ${bodies ? "body" : "digest"} text not null) on commit drop;`,
+    `insert into import_lines (key, story_id, field, ${bodies ? "body" : "digest"}) values`,
+    `${values.join(",\n")};`,
+  ];
+}
+
+/** This import's own drafts of a closing or carry field: written by no editor, never published, above the last published version. */
+const importLineDraft = (alias) =>
+  `${alias}.created_by is null and not ${alias}.published and ${alias}.published_at is null
+    and ${alias}.version > coalesce((select max(e.version) from public.content_fields e where e.key = ${alias}.key and e.published_at is not null), 0)`;
+
+/** The closing and carry field rows of this Companion. */
+const closingRowsOf = (id) =>
+  `public.content_fields f where f.companion_id = '${id}' and f.field in ('closing', 'carry')`;
+
+/** Stops before any write: the migration must be applied, and every story must be his. */
+function closingGuard(rows, nothing) {
+  const id = rows.companion.id;
+  return [
+    "do $guard$",
+    "begin",
+    "  if not exists (select 1 from information_schema.columns",
+    "      where table_schema = 'public' and table_name = 'stories' and column_name = 'closing_line') then",
+    `    raise exception 'apply 20261212000000_story_closing_lines.sql first; ${nothing}';`,
+    "  end if;",
+    `  if not exists (select 1 from public.companions where id = '${id}') then`,
+    `    raise exception 'no Companion ${id} in the database; ${nothing}';`,
+    "  end if;",
+    `  if exists (select 1 from unnest(array[${ids(rows.stories)}]::text[]) e(story_id)`,
+    `      where not exists (select 1 from public.stories s where s.id = e.story_id and s.companion_id = '${id}')) then`,
+    `    raise exception 'a story of the file is not one of this Companion''s stories in the database; ${nothing}';`,
+    "  end if;",
+    "end",
+    "$guard$;",
+  ];
+}
+
+/**
+ * #527: the SQL of --closing-lines, in one transaction: each story's closing line and carry line
+ * as drafts in content_fields (keys <code>.<story>.closing and .carry). Nothing is published and
+ * no published version changes; an admin publishes each line in the admin's story page, which
+ * writes a Publish history row. Run again, it writes the file's text into its own drafts, removes
+ * its own drafts of keys the file no longer has, leaves a key alone whose newest version holds the
+ * file's text, and keeps an editor's unpublished draft ("kept: editor draft"), as #516 does for
+ * cards. The dry run stops with its report as an error and changes nothing.
+ * @param {ReturnType<typeof readClosingLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export function closingLinesSql(rows, { dryRun = false } = {}) {
+  const c = rows.companion;
+  const newest =
+    "join lateral (select e.version, e.body, e.published, e.published_at, e.created_by from public.content_fields e where e.key = i.key order by e.version desc limit 1) n on true";
+  const lines = [
+    `-- Draft import of the closing lines and carry lines of ${c.id} (scripts/content/import-drafts.mjs --closing-lines, #527): ${rows.stories.length} stories, ${rows.lines.length} lines. Nothing is published.`,
+    "-- Holds story text: run it in the SQL editor only; never save it in the repository.",
+    ...(dryRun ? ["-- DRY RUN: stops with its report; nothing is kept."] : []),
+    "begin;",
+    "set local standard_conforming_strings = on;",
+    ...closingLineTable(rows),
+    ...closingGuard(rows, "nothing was written"),
+    "-- An editor's unpublished draft (saved in the admin) is left alone, so nobody's edit is buried.",
+    "create temporary table import_lines_kept on commit drop as",
+    `  select i.key from import_lines i ${newest}`,
+    "  where n.created_by is not null and not n.published and n.published_at is null and n.body <> i.body;",
+    ...(dryRun
+      ? [
+          "create temporary table import_lines_before on commit drop as",
+          `  select f.key, f.version, f.body, f.published, f.published_at from ${closingRowsOf(c.id)};`,
+          "create temporary table import_shown_before on commit drop as",
+          `  select id, closing_line, carry_line from public.stories where companion_id = '${c.id}';`,
+        ]
+      : []),
+    "-- 1. Drafts of an earlier run of this import whose keys the file no longer has.",
+    `delete from ${closingRowsOf(c.id)}`,
+    "  and not exists (select 1 from import_lines i where i.key = f.key)",
+    `  and ${importLineDraft("f")};`,
+    "-- 2. This import's own draft, when it is still the key's newest version: the file's text again.",
+    "update public.content_fields f set body = i.body",
+    "  from import_lines i",
+    "  where f.key = i.key and f.body <> i.body",
+    "    and f.version = (select max(e.version) from public.content_fields e where e.key = f.key)",
+    `    and ${importLineDraft("f")};`,
+    "-- 3. Every other line whose newest version does not hold the file's text: a new draft version",
+    "--    (version 1 for a new key), except the keys kept for an editor's draft.",
+    "insert into public.content_fields (key, version, companion_id, story_id, field, body, published, published_at, created_by)",
+    `  select i.key, coalesce(n.version, 0) + 1, '${c.id}', i.story_id, i.field, i.body, false, null, null`,
+    "  from import_lines i",
+    `  left ${newest}`,
+    "  where n.body is distinct from i.body and not exists (select 1 from import_lines_kept k where k.key = i.key);",
+  ];
+  if (!dryRun) {
+    lines.push("commit;", "");
+    return lines.join("\n");
+  }
+  const differs =
+    "a.key is null or b.key is null or a.body <> b.body or a.published <> b.published or a.published_at is distinct from b.published_at";
+  lines.push(
+    "-- What the run would do (counts). The SQL editor shows only the last result, so the report",
+    '-- stops the script as an error that starts "Dry run: nothing was changed."',
+    "do $report$",
+    "declare",
+    "  report text;",
+    "begin",
+    "with after as (",
+    `  select f.key, f.version, f.body, f.published, f.published_at from ${closingRowsOf(c.id)}`,
+    "), pairs as (",
+    "  select a.key as a_key, b.key as b_key,",
+    "    coalesce(a.published, false) or a.published_at is not null or coalesce(b.published, false) or b.published_at is not null as live,",
+    `    (${differs}) as differs`,
+    "  from after a full join import_lines_before b on b.key = a.key and b.version = a.version",
+    "), newest as (",
+    "  select distinct on (key) key, body, published, published_at from after order by key, version desc",
+    ")",
+    "select string_agg(what || coalesce(': ' || count::text, '') || coalesce(': ' || detail, ''), E'\\n' order by at, detail)",
+    "  into report from (",
+    "  select 1 as at, 'stories in the file' as what, (select count(distinct story_id) from import_lines)::int as count, null::text as detail",
+    "  union all select 2, 'lines in the file', (select count(*) from import_lines)::int, null",
+    "  union all select 3, 'drafts added', (select count(*) from pairs where b_key is null)::int, null",
+    "  union all select 4, 'drafts changed', (select count(*) from pairs where a_key is not null and b_key is not null and differs)::int, null",
+    "  union all select 5, 'drafts removed', (select count(*) from pairs where a_key is null)::int, null",
+    "  union all select 6, 'lines of the file that are drafts after the run', (select count(*) from import_lines i join newest n on n.key = i.key",
+    "    where n.body = i.body and not n.published and n.published_at is null)::int, null",
+    "  union all select 7, 'lines of the file already published with this text', (select count(*) from import_lines i join newest n on n.key = i.key",
+    "    where n.body = i.body and (n.published or n.published_at is not null))::int, null",
+    "  union all select 8, 'published rows changed', (select count(*) from pairs where live and differs)::int, null",
+    "  union all select 9, 'lines phones read, changed', (select count(*) from import_shown_before b join public.stories s on s.id = b.id",
+    "    where s.closing_line <> b.closing_line or s.carry_line <> b.carry_line)::int, null",
+    "  union all select 10, 'kept: editor draft', (select count(*) from import_lines_kept)::int, null",
+    "  union all select 11, 'editor draft kept', null, key from import_lines_kept",
+    ") summary;",
+    "  raise exception 'Dry run: nothing was changed.%', E'\\n' || report;",
+    "end",
+    "$report$;",
+    "rollback;",
+    "",
+  );
+  return lines.join("\n");
+}
+
+/**
+ * #527: a read-only SELECT comparing his closing and carry lines with the file by md5, one row per
+ * key of either: the newest version against the file. Only keys and results are printed.
+ * @param {ReturnType<typeof readClosingLineExport>} rows
+ */
+export function closingLinesCheckSql(rows) {
+  const c = rows.companion;
+  const expected = rows.lines.map((line) => `  ('${line.key}', '${md5(line.body)}')`);
+  return [
+    `-- Read only: the closing lines and carry lines of ${c.id} against the file (#527). Every row should start with ok.`,
+    "with expected (key, digest) as (values",
+    expected.join(",\n"),
+    "), newest as (",
+    "  select distinct on (f.key) f.key, md5(f.body) as digest, f.published, f.published_at, f.created_by",
+    `  from ${closingRowsOf(c.id)} order by f.key, f.version desc`,
+    ")",
+    "select coalesce(x.key, n.key) as item,",
+    "  case",
+    "    when n.key is null then 'missing'",
+    "    when x.key is not null and n.digest <> x.digest and n.created_by is not null and not n.published and n.published_at is null",
+    "      then 'kept: editor draft'",
+    "    when x.key is null then 'only in the database, not in the file'",
+    "    when n.digest <> x.digest then 'differs from the file (a later edit in the admin, or a changed export)'",
+    "    when n.published then 'ok, published'",
+    "    when n.published_at is not null then 'ok, published before (rolled back past)'",
+    "    else 'ok, draft'",
+    "  end as result",
+    "from expected x full join newest n on n.key = x.key",
+    "order by 1;",
+    "",
+  ].join("\n");
+}
+
+/**
+ * #527: the undo of --closing-lines: removes this import's own drafts of the file's stories, and
+ * nothing else (published versions, versions that were ever published and editors' drafts stay;
+ * an admin rolls a published line back in the admin). It stops, removing nothing, when a story of
+ * the file is not this Companion's. The dry run reports how many drafts it would remove, as an
+ * error, and changes nothing.
+ * @param {ReturnType<typeof readClosingLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export function closingLinesUndoSql(rows, { dryRun = false } = {}) {
+  const id = rows.companion.id;
+  return [
+    `-- Undo of the draft import of the closing lines and carry lines of ${id} (scripts/content/import-drafts.mjs --closing-lines, #527).`,
+    ...(dryRun ? ["-- DRY RUN: stops with its report; nothing is kept."] : []),
+    "begin;",
+    ...closingGuard(rows, "nothing was removed"),
+    "do $undo$",
+    "declare",
+    "  removed integer;",
+    "  published_left integer;",
+    "begin",
+    "  with gone as (",
+    `    delete from ${closingRowsOf(id)}`,
+    `      and f.story_id in (${ids(rows.stories)})`,
+    `      and ${importLineDraft("f")}`,
+    "      returning f.key",
+    "  )",
+    "  select count(*) into removed from gone;",
+    "  select count(*) into published_left",
+    `    from ${closingRowsOf(id)} and f.story_id in (${ids(rows.stories)}) and f.published;`,
+    ...(dryRun
+      ? [
+          "  raise exception 'Dry run: nothing was changed.%', E'\\n' || 'drafts removed: ' || removed",
+          "    || E'\\n' || 'published lines left (roll back in the admin): ' || published_left;",
+        ]
+      : []),
+    "end",
+    "$undo$;",
+    dryRun ? "rollback;" : "commit;",
+    "",
+  ].join("\n");
+}
+
 // ---- #502 AC4: no text of the export in the changed files --------------------------------------
 
 const WINDOW = 40;
@@ -1248,24 +1547,29 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     args.flatMap((arg, at) => (arg === "--extra" || arg === "--base" ? [at + 1] : [])),
   );
   const keep = args.includes("--keep-published");
-  const flags = args.filter(
-    (arg) =>
-      arg.startsWith("--") && arg !== "--extra" && arg !== "--base" && arg !== "--keep-published",
-  );
+  // #527: the closing lines and carry lines of app/closing_lines.json, as drafts.
+  const closing = args.includes("--closing-lines");
+  const modes = new Set(["--extra", "--base", "--keep-published", "--closing-lines"]);
+  const flags = args.filter((arg) => arg.startsWith("--") && !modes.has(arg));
   const folders = args.filter((arg, at) => !arg.startsWith("--") && !valued.has(at));
-  const known = keep
-    ? ["--dry-run", "--check", "--undo"]
-    : ["--dry-run", "--check", "--undo", "--source-check"];
-  // #522: with --keep-published, the undo has a dry run too (--undo --dry-run).
+  const known =
+    keep || closing
+      ? ["--dry-run", "--check", "--undo"]
+      : ["--dry-run", "--check", "--undo", "--source-check"];
+  // #522: with --keep-published (and #527 --closing-lines), the undo has a dry run too.
   const undoDryRun =
-    keep && flags.length === 2 && flags.includes("--undo") && flags.includes("--dry-run");
+    (keep || closing) &&
+    flags.length === 2 &&
+    flags.includes("--undo") &&
+    flags.includes("--dry-run");
   if (
+    (keep && closing) ||
     flags.some((flag) => !known.includes(flag)) ||
     (flags.length > 1 && !undoDryRun) ||
     folders.length !== 1
   ) {
     console.error(
-      "Usage: node scripts/content/import-drafts.mjs <export folder> [--keep-published] [--dry-run | --check | --undo | --source-check [--base <ref>] [--extra <file>]...] (with --keep-published also --undo --dry-run)",
+      "Usage: node scripts/content/import-drafts.mjs <export folder> [--keep-published | --closing-lines] [--dry-run | --check | --undo | --source-check [--base <ref>] [--extra <file>]...] (with --keep-published or --closing-lines also --undo --dry-run)",
     );
     process.exit(2);
   }
@@ -1273,7 +1577,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     if (flags[0] === "--source-check") {
       process.exit(sourceCheck(folders[0], valueOf("--base") ?? "origin/main", extras) ? 0 : 1);
     }
-    if (keep) {
+    if (closing) {
+      const lines = readClosingLineExport(folders[0]);
+      process.stdout.write(
+        flags[0] === "--check"
+          ? closingLinesCheckSql(lines)
+          : flags.includes("--undo")
+            ? closingLinesUndoSql(lines, { dryRun: undoDryRun })
+            : closingLinesSql(lines, { dryRun: flags[0] === "--dry-run" }),
+      );
+    } else if (keep) {
       const cards = readCardExport(folders[0]);
       process.stdout.write(
         flags[0] === "--check"

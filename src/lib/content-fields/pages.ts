@@ -69,6 +69,10 @@ const STORY_LABELS: [StoryField, keyof StoryFieldsRow, string][] = [
   ["who", "who", "Who I am"],
   ["opening", "opening", "Opening line"],
   ["path", "path", "Life Path description"],
+  // #527: made ahead with the cards; END shows the published closing line. Where the carry line
+  // is shown is not decided yet (STORY-LINES-LATER): it is stored and edited only.
+  ["closing", "closing_line", "Closing line"],
+  ["carry", "carry_line", "Carry line"],
 ];
 
 export function storyFields(
@@ -82,7 +86,7 @@ export function storyFields(
     return {
       label,
       limit: FIELD_LIMITS[field],
-      view: fieldView(key, String(story[column]), fields),
+      view: fieldView(key, String(story[column] ?? ""), fields),
       choices: field === "period" ? periodChoices(stories, story.id) : undefined,
     };
   });

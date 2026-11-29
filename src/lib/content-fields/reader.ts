@@ -31,11 +31,15 @@ export type StoryFieldsRow = {
   who: string;
   opening: string;
   path: string;
+  /** #527: the published closing line and carry line; absent before 20261212000000. */
+  closing_line?: string;
+  carry_line?: string;
 };
 
 const COMPANION_COLUMNS =
   "id, position, name, short_name, tags, line, who, key_code, mode, enter_href";
-const STORY_COLUMNS = "id, companion_id, sequence, title, period, goal_short, who, opening, path";
+const STORY_COLUMNS =
+  "id, companion_id, sequence, title, period, goal_short, who, opening, path, closing_line, carry_line";
 const FIELD_COLUMNS = "key, version, body, published, published_at";
 
 type Answer = { data: unknown; error: unknown };
