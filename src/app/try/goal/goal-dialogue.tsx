@@ -151,7 +151,8 @@ export function GoalDialogue({
   useEffect(() => {
     if (openingIndex !== null) saveLastOpening(window.localStorage, openingIndex);
   }, [openingIndex]);
-  // #254: on the test path the first opening is the chosen story's own (chapter 8 when none).
+  // #254: on the test path the first opening is the chosen story's own (the start story when
+  // none, #532).
   const storyOpening = stories
     ? (pickStory(stories, state.storyId, startStoryId)?.opening ?? FIRST_OPENING)
     : FIRST_OPENING;

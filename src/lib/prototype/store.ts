@@ -12,7 +12,7 @@ export type PrototypeState = {
   goal: { text: string; minutes: number } | null;
   steps: PrototypeStep[];
   currentStep: number;
-  /** The chosen Oppenheimer story (#254). Missing: chapter 8, as before. */
+  /** The chosen Oppenheimer story (#254). Missing: the start story (`guestStartStoryId`, #532). */
   storyId?: string;
 };
 
