@@ -116,7 +116,14 @@ async function chat(
     const message = `Message ${index}`;
     const answer = await accountRestReply(
       seed,
-      { message, history, replyIndex: index - 1, sessionId: SESSION, pauseKey },
+      {
+        storyId: "site-search",
+        message,
+        history,
+        replyIndex: index - 1,
+        sessionId: SESSION,
+        pauseKey,
+      },
       gateway,
       noCrisis,
       rounds,
@@ -282,7 +289,7 @@ describe("#518 AC3 the count is kept where a reload cannot reset it", () => {
     expect(
       await accountRestReply(
         seed,
-        { message: "again", history: [], ...request },
+        { storyId: "site-search", message: "again", history: [], ...request },
         gateway,
         noCrisis,
         factory,
@@ -317,7 +324,7 @@ describe("#518 AC3 the count is kept where a reload cannot reset it", () => {
     }
     const answer = await accountRestReply(
       seed,
-      { message: "m10", history, sessionId: SESSION, pauseKey: PAUSE },
+      { storyId: "site-search", message: "m10", history, sessionId: SESSION, pauseKey: PAUSE },
       gateway,
       noCrisis,
       broken,
@@ -436,7 +443,13 @@ describe("#518 AC4 a failed tenth reply, retried, still ends the chat", () => {
     const { gateway: working } = fakeModel(null);
     await chat(working, factory, 9);
     const history: RestMessage[] = [{ from: "him", text: "His first message." }];
-    const request = { message: "Message 10", history, sessionId: SESSION, pauseKey: PAUSE };
+    const request = {
+      storyId: "site-search",
+      message: "Message 10",
+      history,
+      sessionId: SESSION,
+      pauseKey: PAUSE,
+    };
     // The tenth reply fails (the model is down): nothing is counted.
     const failing = createModelGateway({
       prompts: prompts(null),
@@ -473,7 +486,12 @@ describe("#518 AC4 a failed tenth reply, retried, still ends the chat", () => {
     const answer = await restReplyInRound(
       roundsFromHistory(history),
       (round) =>
-        restReplyFor(seed, { message: "m10", history, replyIndex: 9, round }, gateway, noCrisis),
+        restReplyFor(
+          seed,
+          { storyId: "site-search", message: "m10", history, replyIndex: 9, round },
+          gateway,
+          noCrisis,
+        ),
       async () => ({ status: "ended" }),
     );
     expect(answer).toMatchObject({ status: "ok", text: ENDING, ended: true });

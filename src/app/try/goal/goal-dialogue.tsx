@@ -98,6 +98,8 @@ type GoalDialogueProps = {
   start?: (input: StartInput) => Promise<StartOutcome>;
   /** The test path's stories (#254): the first opening comes from the chosen story's inputs. */
   stories?: { id: string; opening: string }[];
+  /** The story played when no chapter is chosen (#532), from the data. */
+  startStoryId?: string | null;
   /**
    * The signed-in focus page (#257). When set, Start opens it for the saved Goal and nothing is
    * written to the browser store: the account holds the Plan.
@@ -130,6 +132,7 @@ export function GoalDialogue({
   turn = goalTurnAction,
   start,
   stories,
+  startStoryId = null,
   focusPath,
   initialDraft = "",
   home = TEST_HOME,
@@ -149,7 +152,9 @@ export function GoalDialogue({
     if (openingIndex !== null) saveLastOpening(window.localStorage, openingIndex);
   }, [openingIndex]);
   // #254: on the test path the first opening is the chosen story's own (chapter 8 when none).
-  const storyOpening = stories ? pickStory(stories, state.storyId).opening : FIRST_OPENING;
+  const storyOpening = stories
+    ? (pickStory(stories, state.storyId, startStoryId)?.opening ?? FIRST_OPENING)
+    : FIRST_OPENING;
   const opening = voice
     ? lines.opening
     : openingIndex === null

@@ -10,10 +10,16 @@ import { usePrototypeState } from "../use-prototype-state";
 import { loadReturnLine, loadStepCards } from "./actions";
 
 /** /try/focus: the shared focus page (#257) with the browser store and labelled test data. */
-export function FocusScreen({ stories }: { stories: StoryProfile[] }) {
+export function FocusScreen({
+  stories,
+  startStoryId,
+}: {
+  stories: StoryProfile[];
+  startStoryId: string | null;
+}) {
   const { ready, state, update } = usePrototypeState();
-  // #254: "My goal" is the chosen story's goal sentence (chapter 8 when none was chosen).
-  const story = pickStory(stories, state.storyId);
+  // #254: "My goal" is the chosen story's goal sentence (#532: the start story when none was chosen).
+  const story = pickStory(stories, state.storyId, startStoryId);
   const onStepChange = useCallback(
     (currentStep: number) => update({ ...state, currentStep }),
     [state, update],
@@ -22,10 +28,10 @@ export function FocusScreen({ stories }: { stories: StoryProfile[] }) {
   if (!ready) {
     return <main className="app-screen try-screen" data-ready="false" />;
   }
-  if (state.goal === null || state.steps.length === 0) {
+  if (state.goal === null || state.steps.length === 0 || !story) {
     return <NoPlan paths={TRY_PATHS} text="There is no Goal to work on yet." />;
   }
-  const plan: FocusPlan = { goal: state.goal, steps: state.steps, storyId: state.storyId };
+  const plan: FocusPlan = { goal: state.goal, steps: state.steps, storyId: story.id };
   return (
     <FocusBody
       host={{

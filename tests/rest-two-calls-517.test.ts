@@ -167,7 +167,7 @@ describe("#517 AC1 two calls, the final reply shown, call 1 as the fallback", ()
     const { gateway } = scripted(["no json", "no json", "no json"]);
     const answer = await restReplyFor(
       seed,
-      { message: "hello", history: [], replyIndex: 0 },
+      { storyId: "site-search", message: "hello", history: [], replyIndex: 0 },
       gateway,
     );
     expect(answer).toEqual({ status: "failed" });
@@ -178,7 +178,7 @@ describe("#517 AC1 two calls, the final reply shown, call 1 as the fallback", ()
     const { gateway } = scripted([reply(DRAFT), reply(REWRITE)]);
     const answer = await restReplyFor(
       seed,
-      { message: "hello", history: [], replyIndex: 0 },
+      { storyId: "site-search", message: "hello", history: [], replyIndex: 0 },
       gateway,
     );
     expect(answer).toEqual({ status: "ok", isTestData: false, text: REWRITE });
@@ -247,7 +247,7 @@ describe("#517 AC2 the final reply passes every rest chat check", () => {
       ({ action: "crisis-page" }) as Awaited<ReturnType<SafetyCheck>>;
     const answer = await restReplyFor(
       seed,
-      { message: "an invented crisis message", history: [], replyIndex: 0 },
+      { storyId: "site-search", message: "an invented crisis message", history: [], replyIndex: 0 },
       gateway,
       crisis,
     );

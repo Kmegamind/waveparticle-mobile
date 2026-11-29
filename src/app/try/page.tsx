@@ -1,5 +1,6 @@
 import { connection } from "next/server";
 import { getStoryContent } from "@/lib/content/repository";
+import { guestStartStoryId } from "@/lib/prototype/guest-start";
 import { storyProfiles } from "@/lib/prototype/story-inputs";
 import { TryHome } from "./try-home";
 
@@ -13,5 +14,6 @@ export default function TryPage() {
 // The stories are read from the story content when the page is requested (#284).
 async function TryPageContent() {
   await connection();
-  return <TryHome stories={storyProfiles(await getStoryContent())} />;
+  const content = await getStoryContent();
+  return <TryHome stories={storyProfiles(content)} startStoryId={guestStartStoryId(content)} />;
 }

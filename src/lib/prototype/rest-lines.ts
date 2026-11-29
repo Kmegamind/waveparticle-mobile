@@ -6,7 +6,6 @@ import { keywordOnlySafetyCheck, type SafetyCheck } from "@/lib/safety/check";
 import { gateFreeText } from "@/lib/safety/crisis";
 import type { RestMessage, ReturnTrigger } from "./session";
 import { laterStoryWords } from "./rest-later-words";
-import { DEFAULT_STORY_ID } from "./story-ids";
 import { generationInputs, isStoryId, storyById } from "./story-inputs";
 import { loadTestStory } from "./test-story";
 
@@ -52,13 +51,11 @@ export const MAX_MESSAGE_CHARS = 1_000;
 const MAX_HISTORY = 6;
 
 /**
- * The story being played. A missing id is chapter 8 (a session from before #254); an id that is
- * present but unknown is null, and the line fails rather than switching story (#254 AC5). Without
+ * The story being played. A missing or unknown id is null (#532: no default story), and the line fails rather than switching story (#254 AC5). Without
  * the story content (a failed read, #284) every story is null and the line fails.
  */
 function storyOf(content: StoryContent | null, storyId: unknown): string | null {
   if (!content) return null;
-  if (storyId === undefined) return DEFAULT_STORY_ID;
   return isStoryId(content, storyId) ? storyId : null;
 }
 
@@ -69,15 +66,8 @@ function baseFacts(content: StoryContent, storyId: string): string {
 }
 
 /** The pause number for his stuck story; from the third Pause the snag is much harder (PAUSE-3). */
-export function stuckFacts(
-  content: StoryContent,
-  pauseNumber: number,
-  storyId: string = DEFAULT_STORY_ID,
-): string {
-  const parts = [
-    baseFacts(content, storyOf(content, storyId) ?? DEFAULT_STORY_ID),
-    `This is pause number ${pauseNumber} in this Step.`,
-  ];
+export function stuckFacts(content: StoryContent, pauseNumber: number, storyId: string): string {
+  const parts = [baseFacts(content, storyId), `This is pause number ${pauseNumber} in this Step.`];
   if (pauseNumber >= 3) {
     parts.push(
       "Every pause has stalled his own work and he remembers the earlier setbacks, so this snag is much harder, and he says he is worried he may fail.",

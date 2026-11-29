@@ -273,7 +273,11 @@ describe("#60 AC3 cost caps: the last six turns, 1000 characters a message", () 
 
   it("test_60_ac3_only_the_last_six_turns_are_sent", async () => {
     const { gateway, call } = recorder();
-    await restReplyFor(seed, { message: "now", history, replyIndex: 0 }, gateway);
+    await restReplyFor(
+      seed,
+      { storyId: "site-search", message: "now", history, replyIndex: 0 },
+      gateway,
+    );
     const facts = inputOf(call).facts;
     for (let index = 0; index < 4; index += 1) expect(facts).not.toContain(`turn-${index}-marker`);
     for (let index = 4; index < 10; index += 1) expect(facts).toContain(`turn-${index}-marker`);
@@ -284,7 +288,12 @@ describe("#60 AC3 cost caps: the last six turns, 1000 characters a message", () 
     const long = "b".repeat(3_000);
     await restReplyFor(
       seed,
-      { message: "a".repeat(3_000), history: [{ from: "you", text: long }], replyIndex: 0 },
+      {
+        storyId: "site-search",
+        message: "a".repeat(3_000),
+        history: [{ from: "you", text: long }],
+        replyIndex: 0,
+      },
       gateway,
     );
     const input = inputOf(call);
@@ -301,7 +310,12 @@ describe("#60 AC4 no message limit and no hidden cap (R2)", () => {
       from: index % 2 === 0 ? "him" : "you",
       text: `line ${index}`,
     }));
-    const request = normaliseRestRequest({ message: "still here", history, replyIndex: 199 });
+    const request = normaliseRestRequest({
+      storyId: "site-search",
+      message: "still here",
+      history,
+      replyIndex: 199,
+    });
     expect(request.history).toHaveLength(400);
     const { gateway, call } = recorder("I am still at my desk.");
     expect(await restReplyFor(seed, request, gateway)).toEqual({

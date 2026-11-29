@@ -8,7 +8,6 @@ import {
   returnFromLeave,
   type ClockState,
 } from "@/lib/clock";
-import { DEFAULT_STORY_ID } from "./story-ids";
 
 /**
  * Focus-page session for the sign-in-free test path (/try/focus). Browser-only, kept under its own
@@ -152,8 +151,8 @@ export function parseSpeed(value: string | string[] | undefined): number {
 export type SessionStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 export function planKey(plan: SessionPlan): string {
-  // A Plan without a story is chapter 8, so sessions stored before #254 keep their key.
-  const story = plan.storyId && plan.storyId !== DEFAULT_STORY_ID ? [plan.storyId] : [];
+  // A Plan without a story keeps the key it had before #254; no story is named here (#532).
+  const story = plan.storyId ? [plan.storyId] : [];
   return JSON.stringify([plan.goal, plan.steps, ...story]);
 }
 

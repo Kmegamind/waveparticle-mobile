@@ -59,7 +59,7 @@ describe("#117 the rest chat (R1-C)", () => {
     const { gateway, writeRestReply } = restGateway();
     const result = await restReplyFor(
       seed,
-      { message: INDIRECT, history: [], replyIndex: 0 },
+      { storyId: "site-search", message: INDIRECT, history: [], replyIndex: 0 },
       gateway,
       check,
     );
@@ -75,6 +75,7 @@ describe("#117 the rest chat (R1-C)", () => {
     await restReplyFor(
       seed,
       {
+        storyId: "site-search",
         message: "now",
         history: [
           { from: "you", text: "first" },
@@ -98,7 +99,12 @@ describe("#117 the rest chat (R1-C)", () => {
     const { gateway, writeRestReply } = restGateway();
     const result = await restReplyFor(
       seed,
-      { message: "This deadline is killing me", history: [], replyIndex: 0 },
+      {
+        storyId: "site-search",
+        message: "This deadline is killing me",
+        history: [],
+        replyIndex: 0,
+      },
       gateway,
       check,
     );
@@ -109,10 +115,10 @@ describe("#117 the rest chat (R1-C)", () => {
   it("test_117_the_signed_in_rest_chat_asks_once_and_never_the_reply_model_on_crisis", async () => {
     const { check } = safety();
     const { gateway, writeRestReply } = restGateway();
-    const raw = { message: INDIRECT, history: [], replyIndex: 0 };
+    const raw = { storyId: "site-search", message: INDIRECT, history: [], replyIndex: 0 };
     expect(await accountRestReply(seed, raw, gateway, check)).toEqual({ status: "crisis" });
     expect(writeRestReply).not.toHaveBeenCalled();
-    const ok = { message: "so tired", history: [], replyIndex: 0 };
+    const ok = { storyId: "site-search", message: "so tired", history: [], replyIndex: 0 };
     check.mockClear();
     expect(await accountRestReply(seed, ok, gateway, check)).toMatchObject({ status: "ok" });
     expect(check).toHaveBeenCalledTimes(1);
@@ -126,7 +132,12 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     // Turn 1: the classifier (not the keyword layer) flags the message.
     const first = await restReplyFor(
       seed,
-      { message: INDIRECT, history: [{ from: "him", text: "His pause message." }], replyIndex: 0 },
+      {
+        storyId: "site-search",
+        message: INDIRECT,
+        history: [{ from: "him", text: "His pause message." }],
+        replyIndex: 0,
+      },
       gateway,
       check,
     );
@@ -135,6 +146,7 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     const second = await restReplyFor(
       seed,
       {
+        storyId: "site-search",
         message: "ok, back to it",
         history: [
           { from: "him", text: "His pause message." },
@@ -169,7 +181,12 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     expect(
       await restReplyFor(
         seed,
-        { message: LATE, history: [him, { from: "you", text: CONTEXT }, him], replyIndex: 0 },
+        {
+          storyId: "site-search",
+          message: LATE,
+          history: [him, { from: "you", text: CONTEXT }, him],
+          replyIndex: 0,
+        },
         gateway,
         check,
       ),
@@ -178,6 +195,7 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     const result = await restReplyFor(
       seed,
       {
+        storyId: "site-search",
         message: "anyway",
         history: [him, { from: "you", text: CONTEXT }, him, { from: "you", text: LATE }],
         replyIndex: 1,
@@ -203,7 +221,12 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     const him = { from: "him" as const, text: "His words." };
     const result = await restReplyFor(
       seed,
-      { message: "next", history: [him, { from: "you", text: LATE }], replyIndex: 0 },
+      {
+        storyId: "site-search",
+        message: "next",
+        history: [him, { from: "you", text: LATE }],
+        replyIndex: 0,
+      },
       gateway,
       check,
     );
@@ -216,6 +239,7 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     await restReplyFor(
       seed,
       {
+        storyId: "site-search",
         message: "next",
         history: [
           { from: "him", text: "His words." },
@@ -234,6 +258,7 @@ describe("#117 fix round 1 C1: a flagged rest message never reaches the reply mo
     await restReplyFor(
       seed,
       {
+        storyId: "site-search",
         message: "and now",
         history: [
           { from: "him", text: "His pause message." },
