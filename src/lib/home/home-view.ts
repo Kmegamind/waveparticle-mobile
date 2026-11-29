@@ -153,9 +153,10 @@ export function homeView(
   const completed = sessions
     .filter((session) => session.state === "completed")
     .sort((left, right) => sessionActivity(right).localeCompare(sessionActivity(left)));
-  // #527 review I1: only the newest finished session (one with its closing line) counts. A session
-  // that ended on a made-ahead closing line has no carried line, so Home shows none rather than an
-  // earlier story's (where the made-ahead carry line is shown is not decided, STORY-LINES-LATER).
+  // #527 review I1: only the newest finished session (one with its closing line) counts. #544: a
+  // session that ended on a made-ahead closing line carries the story's published carry line
+  // (stored as its carried line, CARRY-ON-END); without one it has no carried line, so Home shows
+  // none rather than an earlier story's.
   const newestEnded = completed.find(
     (session) =>
       Boolean(session.closingLine) || session.lines.some((line) => line.kind === "closing"),

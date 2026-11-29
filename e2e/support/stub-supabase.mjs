@@ -191,8 +191,8 @@ let contentRows = seededContentRows();
 /** Every version of every edited field (#309), as public.content_fields. */
 let contentFields = [];
 /**
- * What get_story_content returns: without the two #309 columns and (#527) the carry line, as the
- * real function; the published closing line is returned.
+ * What get_story_content returns: without the two #309 columns, as the real function; the published
+ * closing line (#527) and carry line (#544, migration 20261214000000) are returned.
  */
 const without = (row, column) =>
   Object.fromEntries(Object.entries(row).filter(([name]) => name !== column));
@@ -204,10 +204,7 @@ const storyContentDocument = () =>
   appDocument({
     ...contentRows,
     companions: contentRows.companions.map((row) => without(row, "who")),
-    stories: [
-      ...contentRows.stories.map((row) => without(without(row, "path"), "carry_line")),
-      ...drafted.stories,
-    ],
+    stories: [...contentRows.stories.map((row) => without(row, "path")), ...drafted.stories],
     storyInputs: [...contentRows.storyInputs, ...drafted.storyInputs],
   });
 
