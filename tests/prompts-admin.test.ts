@@ -5,7 +5,7 @@ import {
   promptList,
   type PromptVersionRow,
 } from "@/lib/prompts/admin";
-import { PROMPT_KEYS } from "@/lib/prompts/repository";
+import { OPTIONAL_PROMPT_KEYS, PROMPT_KEYS } from "@/lib/prompts/repository";
 import { seedRows } from "./support/seed-prompts";
 
 // #308 AC1, AC2, AC4, AC7: what ADM-08 Prompts lists and shows.
@@ -32,7 +32,9 @@ describe("ADM-08 list (#308 AC1)", () => {
     const rows = allActive().filter((row) => row.key !== "closing_line");
     rows.push(version({ version: 2, active: false, body: "new" }));
     const list = promptList(rows);
-    expect(list.map((row) => row.key)).toEqual([...PROMPT_KEYS]);
+    // #524: the optional rest_reply_review is listed after the seeded keys.
+    expect(list.map((row) => row.key)).toEqual([...PROMPT_KEYS, ...OPTIONAL_PROMPT_KEYS]);
+    expect(list.find((row) => row.key === "rest_reply_review")!.active).toBeNull();
     const rest = list.find((row) => row.key === "rest_reply")!;
     expect(rest.purpose).toBe(PROMPT_PURPOSE.rest_reply);
     expect(rest.active?.version).toBe(1);
