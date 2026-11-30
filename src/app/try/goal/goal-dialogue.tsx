@@ -112,9 +112,9 @@ type GoalDialogueProps = {
   /**
    * #521: a Companion other than the default one (/goal?companion=<id>). His name and portrait
    * head the dialogue, his current story's opening opens it, and Start opens /focus for him. The
-   * default Companion's lines that name his own world (the opening, the canyon reactions and the
-   * splitting lines) are never shown for another Companion: a line he has no version of yet reads
-   * "Not written yet" (`goalLinesFor`).
+   * default Companion's lines (the opening, the reactions and the splitting lines) are never shown
+   * for another Companion: his opening is his story's published one, and the reaction and the
+   * splitting line, which have no per-Companion source, are not shown (`goalLinesFor`, #543).
    */
   voice?: { id: string; name: string; portrait: string; opening: string };
 };
@@ -584,7 +584,8 @@ export function GoalDialogue({
   const understood = timeMode === "understood";
   const timeAsked = afterGoal;
   // Prototype v4: no reaction when the time was read from the line, until Change asks again.
-  const showTimeQuestion = timeAsked && Boolean(reaction) && (!understood || phase === "time");
+  const showTimeQuestion =
+    timeAsked && (Boolean(reaction) || Boolean(voice)) && (!understood || phase === "time");
 
   return (
     <main className="app-screen try-screen try-dialogue" data-ready={ready ? "true" : "false"}>
@@ -652,7 +653,7 @@ export function GoalDialogue({
 
         {phase === "splitting" ? (
           <>
-            <Slip>{waitLine}</Slip>
+            {waitLine ? <Slip>{waitLine}</Slip> : null}
             <div className="try-typing" role="status">
               <span aria-hidden="true" />
               <span aria-hidden="true" />
