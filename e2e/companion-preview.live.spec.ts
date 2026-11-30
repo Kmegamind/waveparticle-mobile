@@ -47,12 +47,13 @@ test("test_521_ac1_an_admin_plays_a_whole_run_with_snape_before_he_is_public", a
     await expect(current).toContainText("Not written yet");
     await current.getByRole("link", { name: "Begin" }).click();
 
-    // The goal dialogue, headed by him; his opening is not published yet.
+    // The goal dialogue, headed by him; his opening is not published yet, so the neutral question
+    // opens it (#550: never "Not written yet").
     await expect(page).toHaveURL(/\/goal\?companion=snape$/);
     const dialogue = page.locator('main.try-dialogue[data-ready="true"]');
     await expect(dialogue).toBeVisible();
     await expect(dialogue.locator(".try-companion-name")).toHaveText("Snape");
-    await expect(dialogue.locator(".try-slip").first()).toHaveText("Not written yet");
+    await expect(dialogue.locator(".try-slip").first()).toHaveText("What are you working on?");
     await expect(dialogue).not.toContainText(/Jemez|canyon|Dudley|McMillan/);
     await page.getByLabel("Your goal").fill("Read the paper on scattering");
     await page.getByRole("button", { name: "Send" }).click();

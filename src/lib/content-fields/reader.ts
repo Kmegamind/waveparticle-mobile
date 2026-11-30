@@ -20,6 +20,10 @@ export type CompanionRow = {
   mode: string;
   /** #521: where Enter goes on phones; null while he is not public (a preview for editors). */
   enter_href?: string | null;
+  /** #550: his published goal-dialogue lines; absent before 20261215000000. */
+  goal_not_sure?: string;
+  goal_split_question?: string;
+  goal_plan_intro?: string;
 };
 
 export type StoryFieldsRow = {
@@ -35,13 +39,20 @@ export type StoryFieldsRow = {
   /** #527: the published closing line and carry line; absent before 20261212000000. */
   closing_line?: string;
   carry_line?: string;
+  /** #550: the published goal-dialogue pools, one line per row; absent before 20261215000000. */
+  goal_specific?: string;
+  goal_vague?: string;
+  goal_big?: string;
+  goal_splitting?: string;
 };
 
-const COMPANION_COLUMNS =
+const LEGACY_COMPANION_COLUMNS =
   "id, position, name, short_name, tags, line, who, key_code, mode, enter_href";
+const COMPANION_COLUMNS = `${LEGACY_COMPANION_COLUMNS}, goal_not_sure, goal_split_question, goal_plan_intro`;
 const LEGACY_STORY_COLUMNS =
   "id, companion_id, sequence, title, period, goal_short, who, opening, path";
-const STORY_COLUMNS = `${LEGACY_STORY_COLUMNS}, closing_line, carry_line`;
+const CLOSING_STORY_COLUMNS = `${LEGACY_STORY_COLUMNS}, closing_line, carry_line`;
+const STORY_COLUMNS = `${CLOSING_STORY_COLUMNS}, goal_specific, goal_vague, goal_big, goal_splitting`;
 const FIELD_COLUMNS = "key, version, body, published, published_at";
 
 type Answer = { data: unknown; error: unknown };
@@ -52,52 +63,81 @@ export type CompanionsData = {
   ok: boolean;
   /** #527: false when the closing line and carry line columns could not be read. */
   closingLines: boolean;
+  /** #550: false when the goal-dialogue columns (stories and Companions) could not be read. */
+  goalLines: boolean;
   companions: CompanionRow[];
   stories: StoryFieldsRow[];
   fields: ContentFieldRow[];
 };
 
-/** Every Companion with its stories and field versions; or one Companion's when `companionId`. */
+export type ReadFailure = "closing_lines_read_failed" | "goal_lines_read_failed";
+
+/**
+ * Every Companion with its stories and field versions; or one Companion's when `companionId`.
+ * Before a migration that adds columns the admin reads, the rows are read again without them, so
+ * every admin page works as before; only the fields of those columns are left out, and one warning
+ * is logged (the oldest missing change: the closing lines, #527, then the goal lines, #550).
+ */
 export async function readCompanionsData(
   client: SupabaseClient,
   companionId?: string,
-  log: () => void = () =>
-    logEvent("story-content", { event: "closing_lines_read_failed" }, { level: "warn" }),
+  log: (event: ReadFailure) => void = (event) =>
+    logEvent("story-content", { event }, { level: "warn" }),
 ): Promise<CompanionsData> {
   try {
-    let companions = client.from("companions").select(COMPANION_COLUMNS);
-    let stories = client.from("stories").select(STORY_COLUMNS);
+    const companions = (columns: string) => {
+      const query = client.from("companions").select(columns);
+      return (companionId ? query.eq("id", companionId) : query).order("position");
+    };
+    const stories = (columns: string) => {
+      const query = client.from("stories").select(columns);
+      return (companionId ? query.eq("companion_id", companionId) : query).order("sequence");
+    };
     let fields = client.from("content_fields").select(FIELD_COLUMNS);
-    if (companionId) {
-      companions = companions.eq("id", companionId);
-      stories = stories.eq("companion_id", companionId);
-      fields = fields.eq("companion_id", companionId);
-    }
-    const [companionRows, firstStoryRows, fieldRows] = await Promise.all([
-      companions.order("position"),
-      stories.order("sequence"),
+    if (companionId) fields = fields.eq("companion_id", companionId);
+    const [firstCompanionRows, firstStoryRows, fieldRows] = await Promise.all([
+      companions(COMPANION_COLUMNS),
+      stories(STORY_COLUMNS),
       fields.order("version"),
     ]);
+    let companionRows: Answer = firstCompanionRows;
     let storyRows: Answer = firstStoryRows;
-    const closingLines = !firstStoryRows.error;
+    let closingLines = true;
+    let goalLines = !firstStoryRows.error && !firstCompanionRows.error;
     if (firstStoryRows.error) {
-      // #527 review I2: before migration 20261212000000 the two columns do not exist. Read the
-      // stories again without them, so every admin page works as before; only the story page's
-      // two lines are unavailable.
-      let legacy = client.from("stories").select(LEGACY_STORY_COLUMNS);
-      if (companionId) legacy = legacy.eq("companion_id", companionId);
-      storyRows = await legacy.order("sequence");
-      if (!storyRows.error) log();
+      // #550: before migration 20261215000000 the four goal-dialogue columns do not exist; #527
+      // review I2: before 20261212000000 neither do the closing line and carry line.
+      storyRows = await stories(CLOSING_STORY_COLUMNS);
+      if (storyRows.error) {
+        closingLines = false;
+        storyRows = await stories(LEGACY_STORY_COLUMNS);
+      }
+    }
+    if (firstCompanionRows.error) {
+      companionRows = await companions(LEGACY_COMPANION_COLUMNS);
+      goalLines = false;
+    }
+    if (!storyRows.error && !companionRows.error) {
+      if (!closingLines) log("closing_lines_read_failed");
+      else if (!goalLines) log("goal_lines_read_failed");
     }
     return {
       ok: !companionRows.error && !storyRows.error && !fieldRows.error,
       closingLines,
+      goalLines,
       companions: rows<CompanionRow>(companionRows),
       stories: rows<StoryFieldsRow>(storyRows),
       fields: rows<ContentFieldRow>(fieldRows),
     };
   } catch {
-    return { ok: false, closingLines: false, companions: [], stories: [], fields: [] };
+    return {
+      ok: false,
+      closingLines: false,
+      goalLines: false,
+      companions: [],
+      stories: [],
+      fields: [],
+    };
   }
 }
 

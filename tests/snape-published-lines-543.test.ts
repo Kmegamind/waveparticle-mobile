@@ -7,13 +7,7 @@ import { LifePathList } from "@/app/companions/oppenheimer/life-path-list";
 import { contentForViewer } from "@/lib/content/companion-access";
 import type { Story, StoryContent } from "@/lib/content/types";
 import type { AccountProgress } from "@/lib/progress/account-progress";
-import {
-  FIRST_OPENING,
-  REACTIONS,
-  SPLITTING_LINES,
-  goalLinesFor,
-  timeQuestionSlip,
-} from "@/lib/prototype/goal-lines";
+import { goalLinesFor, timeQuestionSlip } from "@/lib/prototype/goal-lines";
 import { storyProfile } from "@/lib/prototype/story-inputs";
 import { lifePath } from "@/lib/summary/life-path";
 import { seedContent } from "./support/seed-content";
@@ -80,13 +74,14 @@ describe("#543 published lines show", () => {
 
 describe("#543 no Oppenheimer line in another Companion's flow", () => {
   it("test_543_ac2_the_dialogue_lines_of_another_companion_are_never_his", () => {
+    // #550: with no published pools of his story, no reaction and no splitting line at all (no
+    // Companion's line lives in code since #550, so none can stand in for his).
     const lines = goalLinesFor({ opening: OPENING });
-    expect(lines.opening).not.toBe(FIRST_OPENING);
-    const oppenheimer = new Set<string>([...Object.values(REACTIONS).flat(), ...SPLITTING_LINES]);
+    expect(lines.opening).toBe(OPENING);
     for (const shape of ["specific", "vague", "big"] as const) {
       for (const random of [0, 0.5, 0.99]) {
-        expect(oppenheimer.has(lines.reaction(shape, () => random))).toBe(false);
-        expect(oppenheimer.has(lines.splittingLine(() => random))).toBe(false);
+        expect(lines.reaction(shape, () => random)).toBe("");
+        expect(lines.splittingLine(() => random)).toBe("");
       }
     }
     // With no reaction the time question stands alone.

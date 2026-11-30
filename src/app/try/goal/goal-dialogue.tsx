@@ -2,21 +2,18 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { COMPANION } from "@/app/_session/companion";
 import { CrisisPage } from "@/app/safety/crisis-page";
+import type { CompanionGoalLines } from "@/lib/content/types";
+import type { DialogueStory } from "@/lib/goal-dialogue/lines";
 import {
-  FIRST_OPENING,
-  NOT_SURE_LINE,
-  PLAN_INTRO,
-  RETURNING_OPENINGS,
   SPLIT_FAILED_TITLE,
-  SPLIT_QUESTION,
   classifyGoalShape,
   goalLinesFor,
-  pickReturningOpening,
   splitFailedLine,
   timeQuestionSlip,
+  type DialogueSource,
 } from "@/lib/prototype/goal-lines";
 import {
   CAPPED_TIME_NOTE,
@@ -30,7 +27,6 @@ import {
   sliderStart,
   sliderValueText,
 } from "@/lib/prototype/goal-time";
-import { loadLastOpening, saveLastOpening } from "@/lib/prototype/opening-memory";
 import {
   addStep,
   canRemove,
@@ -96,8 +92,13 @@ type GoalDialogueProps = {
   turn?: (request: TurnRequest) => Promise<TurnOutcome>;
   /** Saves the Goal and Plan on the account before the focus page opens (/goal only). */
   start?: (input: StartInput) => Promise<StartOutcome>;
-  /** The test path's stories (#254): the first opening comes from the chosen story's inputs. */
-  stories?: { id: string; opening: string }[];
+  /**
+   * The test path's stories (#254): the chosen story (the start story when none, #532) gives the
+   * opening, the reactions and the splitting lines (#550).
+   */
+  stories?: DialogueStory[];
+  /** The test path's Companion lines (#550): after Not sure, the split question, the plan intro. */
+  companionLines?: CompanionGoalLines | null;
   /** The story played when no chapter is chosen (#532), from the data. */
   startStoryId?: string | null;
   /**
@@ -111,12 +112,15 @@ type GoalDialogueProps = {
   home?: { href: string; label: string };
   /**
    * #521: a Companion other than the default one (/goal?companion=<id>). His name and portrait
-   * head the dialogue, his current story's opening opens it, and Start opens /focus for him. The
-   * default Companion's lines (the opening, the reactions and the splitting lines) are never shown
-   * for another Companion: his opening is his story's published one, and the reaction and the
-   * splitting line, which have no per-Companion source, are not shown (`goalLinesFor`, #543).
+   * head the dialogue, and Start opens /focus for him.
    */
-  voice?: { id: string; name: string; portrait: string; opening: string };
+  voice?: { id: string; name: string; portrait: string };
+  /**
+   * #550 (/goal): the lines of the session's Companion on his current story, for the default
+   * Companion too: the story's published opening and pools and his own published lines
+   * (`goalLinesFor`). Without it the test path's `stories` give them.
+   */
+  dialogue?: DialogueSource;
 };
 
 const TEST_HOME = { href: "/try", label: "Back to the test home" };
@@ -132,35 +136,28 @@ export function GoalDialogue({
   turn = goalTurnAction,
   start,
   stories,
+  companionLines = null,
   startStoryId = null,
   focusPath,
   initialDraft = "",
   home = TEST_HOME,
   voice,
+  dialogue,
 }: GoalDialogueProps = {}) {
-  const lines = goalLinesFor(voice ?? null);
   const router = useRouter();
   const { ready, state, update } = usePrototypeState();
-  const returning = state.goal !== null;
-
-  // Rotates through the returning pool so the line is never the previous one (#30 AC2).
-  const openingIndex = useMemo(() => {
-    if (!ready || !returning) return null;
-    return pickReturningOpening(loadLastOpening(window.localStorage), () => 0);
-  }, [ready, returning]);
-  useEffect(() => {
-    if (openingIndex !== null) saveLastOpening(window.localStorage, openingIndex);
-  }, [openingIndex]);
-  // #254: on the test path the first opening is the chosen story's own (the start story when
-  // none, #532).
-  const storyOpening = stories
-    ? (pickStory(stories, state.storyId, startStoryId)?.opening ?? FIRST_OPENING)
-    : FIRST_OPENING;
-  const opening = voice
-    ? lines.opening
-    : openingIndex === null
-      ? storyOpening
-      : RETURNING_OPENINGS[openingIndex];
+  // #550: /goal passes the session's lines; on the test path they are the chosen story's (the
+  // start story when none, #532) and the default Companion's. A returning user sees the same
+  // story opening: no Companion's line lives in code, so there is no separate returning pool.
+  const story = dialogue ? undefined : pickStory(stories ?? [], state.storyId, startStoryId);
+  const lines = goalLinesFor(
+    dialogue ?? {
+      opening: story?.opening ?? "",
+      story: story?.goalLines ?? null,
+      companion: companionLines,
+    },
+  );
+  const opening = lines.opening;
 
   const [phase, setPhase] = useState<Phase>("goal");
   const [draft, setDraft] = useState(initialDraft);
@@ -583,9 +580,9 @@ export function GoalDialogue({
     !justSplit && (phase === "split" || (afterGoal && phase !== "time" && splitFiner !== null));
   const understood = timeMode === "understood";
   const timeAsked = afterGoal;
-  // Prototype v4: no reaction when the time was read from the line, until Change asks again.
-  const showTimeQuestion =
-    timeAsked && (Boolean(reaction) || Boolean(voice)) && (!understood || phase === "time");
+  // Prototype v4: no reaction when the time was read from the line, until Change asks again. A
+  // story with no published reaction shows the time question alone (#543, #550 AC3).
+  const showTimeQuestion = timeAsked && (!understood || phase === "time");
 
   return (
     <main className="app-screen try-screen try-dialogue" data-ready={ready ? "true" : "false"}>
@@ -625,7 +622,7 @@ export function GoalDialogue({
         {timeSettled && timeMode === "not-sure" ? (
           <>
             <p className="try-you">Not sure</p>
-            <Slip>{NOT_SURE_LINE}</Slip>
+            <Slip>{lines.notSure}</Slip>
           </>
         ) : null}
         {afterGoal && understood && minutes !== null && phase !== "time" ? (
@@ -646,7 +643,7 @@ export function GoalDialogue({
           </div>
         ) : null}
 
-        {showSplitQuestion ? <Slip>{SPLIT_QUESTION}</Slip> : null}
+        {showSplitQuestion ? <Slip>{lines.splitQuestion}</Slip> : null}
         {showSplitQuestion && phase !== "split" && splitFiner !== null ? (
           <p className="try-you">{splitFiner ? "Split it finer" : "Keep it broad"}</p>
         ) : null}
@@ -665,7 +662,7 @@ export function GoalDialogue({
 
         {phase === "plan" ? (
           <>
-            <Slip>{PLAN_INTRO}</Slip>
+            <Slip>{lines.planIntro}</Slip>
             {understood && goalTimeWasCapped(goal) && minutes === SLIDER_MAX_MINUTES ? (
               <p className="try-caption-line" role="status">
                 {CAPPED_TIME_NOTE}

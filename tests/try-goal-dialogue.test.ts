@@ -1,23 +1,14 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it, vi } from "vitest";
 import type { ModelGateway, PlanSplitResult } from "@/lib/model-gateway";
 import { MODEL_CALL_LIMIT, takeModelCall } from "@/lib/prototype/cost-cap";
 import {
-  FIRST_OPENING,
-  NOT_SURE_LINE,
-  PLAN_INTRO,
-  READ_STATUS,
-  RETURNING_OPENINGS,
-  SPLIT_QUESTION,
+  NEUTRAL_LINES,
+  NEUTRAL_OPENING,
   TIME_QUESTION,
   SPLIT_FAILED_TITLE,
   splitFailedLine,
   timeQuestionSlip,
   classifyGoalShape,
-  pickReturningOpening,
-  reactionFor,
-  REACTIONS,
 } from "@/lib/prototype/goal-lines";
 import {
   TIME_HINT,
@@ -56,7 +47,6 @@ import { splitGoal, type SplitDeps } from "@/lib/prototype/split-goal";
 import { SPLIT_FAILURE_TOKEN, splitWithTestData } from "@/lib/prototype/test-splitter";
 
 const sentences = (text: string) => text.split(/(?<=[.?!])\s+/).filter(Boolean);
-const words = (text: string) => text.split(/\s+/).filter(Boolean);
 
 describe("#35 AC1 the typed time box accepts only a time", () => {
   it.each([
@@ -240,58 +230,15 @@ describe("#416 GOAL-TIME reads every NF7 v7 section 3.1 pattern", () => {
   });
 });
 
-describe("#30 AC1 his first opening", () => {
-  it("is at most three sentences and 45 words and ends with one question", () => {
-    expect(sentences(FIRST_OPENING).length).toBeLessThanOrEqual(3);
-    expect(words(FIRST_OPENING).length).toBeLessThanOrEqual(45);
-    expect(FIRST_OPENING.trim().endsWith("?")).toBe(true);
-    expect(FIRST_OPENING.match(/\?/g)).toHaveLength(1);
-  });
-
-  it("speaks from inside his situation in the canyon", () => {
-    expect(FIRST_OPENING).toMatch(/canyon|Dudley|McMillan/);
-  });
-
-  it("is marked as a draft written line, not read by Yue", () => {
-    expect(READ_STATUS).toBe("written");
-    const source = readFileSync(
-      path.join(__dirname, "..", "src/lib/prototype/goal-lines.ts"),
-      "utf8",
-    );
-    expect(source).toContain("READ-STATUS: written");
-    expect(source).toMatch(/draft prototype lines, not read by Yue/);
-  });
-});
-
-describe("#30 AC2 the returning opening", () => {
-  it("has at least five one-sentence questions", () => {
-    expect(RETURNING_OPENINGS.length).toBeGreaterThanOrEqual(5);
-    for (const line of RETURNING_OPENINGS) {
-      expect(sentences(line)).toHaveLength(1);
-      expect(line.endsWith("?")).toBe(true);
-    }
-  });
-
-  it("never says welcome back or mentions time", () => {
-    for (const line of RETURNING_OPENINGS) {
-      expect(line).not.toMatch(/welcome/i);
-      expect(line).not.toMatch(
-        /\b(again|now|today|tonight|yesterday|days?|hours?|minutes?|while|since|ago|last)\b/i,
-      );
-    }
-  });
-
-  it("never repeats the previous line", () => {
-    for (let previous = 0; previous < RETURNING_OPENINGS.length; previous += 1) {
-      for (const random of [0, 0.2, 0.5, 0.8, 0.9999]) {
-        expect(pickReturningOpening(previous, () => random)).not.toBe(previous);
-      }
-    }
-  });
-
-  it("picks any line when there is no previous one", () => {
-    expect(pickReturningOpening(null, () => 0)).toBe(0);
-    expect(pickReturningOpening(null, () => 0.9999)).toBe(RETURNING_OPENINGS.length - 1);
+// #550 (GOAL-LINES-PER-STORY): his opening, reactions and splitting lines are stored per story
+// and his own lines per Companion, written by the story pipeline and published in the admin; the
+// chapter-8 lines and the returning-opening pool left the code. The import and the admin check
+// the stored lines (one line each, a reaction is never a question; tests/goal-lines-per-story-550,
+// tests/goal-lines-database-550). What stays in code is the app's neutral text.
+describe("#30 AC1 the neutral opening", () => {
+  it("is the one question every opening ends with", () => {
+    expect(NEUTRAL_OPENING).toBe("What are you working on?");
+    expect(NEUTRAL_OPENING.match(/\?/g)).toHaveLength(1);
   });
 });
 
@@ -303,33 +250,6 @@ describe("#34 his reaction to the shape of the Goal", () => {
     expect(classifyGoalShape("learn organic chemistry")).toBe("big");
     expect(classifyGoalShape("master the whole of calculus")).toBe("big");
   });
-
-  it("#34 AC1 is one sentence that does not repeat the Goal's words", () => {
-    const goal = "Write the methods section of my lab report";
-    const line = reactionFor(classifyGoalShape(goal), () => 0);
-    expect(sentences(line)).toHaveLength(1);
-    for (const noun of ["methods", "section", "lab", "report"]) {
-      expect(line.toLowerCase()).not.toContain(noun);
-    }
-  });
-
-  it("#34 AC2 AC3 asks no follow-up question for a vague or very large Goal", () => {
-    for (const shape of ["vague", "big", "specific"] as const) {
-      for (const line of REACTIONS[shape]) {
-        expect(line).not.toContain("?");
-        expect(sentences(line)).toHaveLength(1);
-      }
-    }
-  });
-
-  it("#34 AC4 contains no encouragement, diagnosis or method", () => {
-    const all = Object.values(REACTIONS).flat();
-    for (const line of all) {
-      expect(line).not.toMatch(
-        /!|great|good job|you can|you've got|don't worry|sounds like you|try to|start by|first,|break it/i,
-      );
-    }
-  });
 });
 
 describe("#35 the time lines", () => {
@@ -337,21 +257,15 @@ describe("#35 the time lines", () => {
     expect(TIME_QUESTION.match(/\?/g)).toHaveLength(1);
   });
 
-  it("#35 AC2 Not sure sets 30 minutes with one short reason and no comfort", () => {
-    expect(NOT_SURE_LINE).toMatch(/thirty minutes|30 min/i);
-    expect(sentences(NOT_SURE_LINE).length).toBeLessThanOrEqual(2);
-    expect(NOT_SURE_LINE).not.toMatch(/worry|okay|fine|it's alright|no problem/i);
+  it("#35 AC2 Not sure sets 30 minutes with no comfort (the neutral line, #550)", () => {
+    expect(NEUTRAL_LINES.notSure).toMatch(/thirty minutes|30 min/i);
+    expect(sentences(NEUTRAL_LINES.notSure).length).toBeLessThanOrEqual(2);
+    expect(NEUTRAL_LINES.notSure).not.toMatch(/worry|okay|fine|it's alright|no problem/i);
   });
 
   it("#235 AC1 his reaction and the time question share one slip", () => {
-    expect(REACTIONS.specific[0]).toBe("That has a clear edge to it.");
-    expect(timeQuestionSlip("That has a clear edge to it.")).toBe(
-      "That has a clear edge to it. How long do you have?",
-    );
-  });
-
-  it("#235 Not sure reads as the prototype", () => {
-    expect(NOT_SURE_LINE).toBe("Then thirty minutes. Long enough to start, short enough to keep.");
+    expect(timeQuestionSlip("Invented reaction.")).toBe("Invented reaction. How long do you have?");
+    expect(timeQuestionSlip("")).toBe("How long do you have?");
   });
 
   it("#236 AC1 a time answer reads N min", () => {
@@ -361,19 +275,12 @@ describe("#35 the time lines", () => {
 });
 
 describe("#33 AC1 the split question and #36 the plan introduction", () => {
-  it("asks one question about finer Steps", () => {
-    expect(SPLIT_QUESTION.match(/\?/g)).toHaveLength(1);
+  it("asks one question about finer Steps (the neutral line, #550)", () => {
+    expect(NEUTRAL_LINES.splitQuestion.match(/\?/g)).toHaveLength(1);
   });
 
-  it("keeps the line about arguing in ink", () => {
-    expect(PLAN_INTRO.toLowerCase()).toContain("argue with it now, in ink, where it’s cheap");
-  });
-
-  it("#236 AC1 #237 AC5 the split question and the plan introduction read as the prototype", () => {
-    expect(SPLIT_QUESTION).toBe("Do you want it cut fine, or kept in a few broad pieces?");
-    expect(PLAN_INTRO).toBe(
-      "Here is how I would cut it. Argue with it now, in ink, where it’s cheap.",
-    );
+  it("#550 the neutral plan introduction invites changes before Start", () => {
+    expect(NEUTRAL_LINES.planIntro).toBe("Here is a plan. Change anything before you start.");
   });
 
   it("GD-F the failed split keeps the goal in words", () => {
@@ -382,7 +289,7 @@ describe("#33 AC1 the split question and #36 the plan introduction", () => {
   });
 
   it("NO-STEP-COUNT none of his lines states a number of Steps", () => {
-    const all = [FIRST_OPENING, ...RETURNING_OPENINGS, TIME_QUESTION, SPLIT_QUESTION, PLAN_INTRO];
+    const all = [NEUTRAL_OPENING, TIME_QUESTION, ...Object.values(NEUTRAL_LINES)];
     for (const line of all) expect(line).not.toMatch(/\d+\s+steps?\b/i);
   });
 });
@@ -710,31 +617,5 @@ describe("#37 editing the Plan", () => {
     expect(countLine(fromPlan([{ title: "A", description: "", minutes: 60 }]))).toBe(
       "1 step · 60 min",
     );
-  });
-});
-
-describe("#30 AC2 the last returning opening is remembered in this browser", () => {
-  it("saves and loads the index, and survives blocked storage", async () => {
-    const { loadLastOpening, saveLastOpening } = await import("@/lib/prototype/opening-memory");
-    const data = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => data.get(key) ?? null,
-      setItem: (key: string, value: string) => void data.set(key, value),
-      removeItem: (key: string) => void data.delete(key),
-    };
-    expect(loadLastOpening(storage)).toBeNull();
-    saveLastOpening(storage, 3);
-    expect(loadLastOpening(storage)).toBe(3);
-    const blocked = {
-      getItem: () => {
-        throw new Error("blocked");
-      },
-      setItem: () => {
-        throw new Error("blocked");
-      },
-      removeItem: () => undefined,
-    };
-    expect(loadLastOpening(blocked)).toBeNull();
-    expect(() => saveLastOpening(blocked, 1)).not.toThrow();
   });
 });

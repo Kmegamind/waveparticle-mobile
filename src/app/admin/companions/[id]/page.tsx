@@ -22,7 +22,9 @@ export default async function AdminCompanion({ params }: PageProps<"/admin/compa
   const [data, role] = await Promise.all([readCompanionsData(client, id), readContentRole(client)]);
   const companion = data.companions.find((row) => row.id === id);
   if (data.ok && !companion) notFound();
-  const page = companion ? companionPage(companion, data.stories, data.fields) : null;
+  const page = companion
+    ? companionPage(companion, data.stories, data.fields, data.goalLines)
+    : null;
 
   return (
     <>

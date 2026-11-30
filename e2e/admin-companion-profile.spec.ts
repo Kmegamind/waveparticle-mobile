@@ -38,9 +38,21 @@ test("test_442_ac1_profile_tab_has_field_rows_with_ids_pills_and_header_actions"
     "Tagschr.opp.tags",
     "One line (Companions)chr.opp.line",
     "Who I amchr.opp.who",
+    // #550: his goal-dialogue lines, after his profile fields.
+    "Goal dialogue: after Not surechr.opp.not_sure",
+    "Goal dialogue: split questionchr.opp.split_question",
+    "Goal dialogue: plan introductionchr.opp.plan_intro",
   ]);
   const pills = panel.locator("dl.admin-fields > dd .admin-pill");
-  await expect(pills).toHaveText(["Published", "Published", "Read only", "Not written"]);
+  await expect(pills).toHaveText([
+    "Published",
+    "Published",
+    "Read only",
+    "Not written",
+    "Not written",
+    "Not written",
+    "Not written",
+  ]);
   // The text is edited in place, in the row.
   await expect(panel.getByLabel("Text for chr.opp.name")).toHaveText("J. Robert Oppenheimer");
   await expect(panel.getByLabel("Text for chr.opp.name")).toHaveAttribute(

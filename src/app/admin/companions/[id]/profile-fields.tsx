@@ -81,7 +81,8 @@ export function ProfileFields({ page, role }: { page: CompanionPage; role: Conte
   );
   const busy = pending || !ready;
   const isAdmin = role === "admin";
-  const profileViews = page.profile.map((entry) => entry.view);
+  // #550: his goal-dialogue lines are Profile fields too.
+  const profileViews = [...page.profile, ...page.goalLines].map((entry) => entry.view);
   const periodViews = page.periods.map((period) => period.field.view);
   const views = [...profileViews, ...periodViews];
   // The header's Publish acts on the open tab only.
@@ -293,7 +294,16 @@ export function ProfileFields({ page, role }: { page: CompanionPage; role: Conte
             </article>
           </dd>
           {row(who)}
+          {page.goalLines.map((entry) =>
+            row(entry, entry.help ? <p className="admin-field-note">{entry.help}</p> : null),
+          )}
         </dl>
+        {page.goalLines.length === 0 ? (
+          <p className="admin-fields-note">
+            His goal-dialogue lines are not available yet: their database change has not been
+            applied.
+          </p>
+        ) : null}
         {note}
       </div>
 

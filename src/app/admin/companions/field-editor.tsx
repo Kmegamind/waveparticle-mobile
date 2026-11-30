@@ -37,6 +37,7 @@ export function FieldEditor({
   role,
   choices,
   rows = 3,
+  help,
 }: {
   field: FieldView;
   label: string;
@@ -44,6 +45,8 @@ export function FieldEditor({
   role: ContentRole;
   choices?: string[];
   rows?: number;
+  /** #550: a short note under the label (how to write the field). */
+  help?: string;
 }) {
   const id = useId();
   const [status, setStatus] = useState("");
@@ -81,6 +84,7 @@ export function FieldEditor({
   return (
     <article aria-label={field.key} className="admin-card">
       <p className="admin-text-label">{label}</p>
+      {help ? <p className="admin-history-note">{help}</p> : null}
       <p className="admin-card-body">{field.shown || "Not written yet."}</p>
       <dl className="admin-history-facts">
         <dt>Key</dt>

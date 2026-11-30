@@ -94,6 +94,7 @@ describe("#311 leftovers: prompt versions made active outside the admin", () => 
       "20261213000000_free_chat.sql",
       // #544: get_story_content also returns the published carry line.
       "20261214000000_story_carry_line_on_end.sql",
+      "20261215000000_goal_lines.sql",
     ]);
   });
 

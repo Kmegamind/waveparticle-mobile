@@ -1,5 +1,13 @@
 import { sceneTableOf } from "./scene";
-import type { Companion, KeySlice, Story, StoryContent, StoryFact } from "./types";
+import type {
+  Companion,
+  CompanionGoalLines,
+  KeySlice,
+  Story,
+  StoryContent,
+  StoryFact,
+  StoryGoalLines,
+} from "./types";
 
 /**
  * Turns the document `get_story_content` returns (supabase/migrations/20261119000000_story_content.sql)
@@ -46,6 +54,7 @@ function companionOf(value: unknown): Companion {
   // not content: the read fails rather than a call failing later.
   const name = text(value, "name", where);
   if (name.trim().length === 0) throw new Error(`${where}: name is empty`);
+  const goalLines = companionGoalLinesOf(value, where);
   return {
     id: text(value, "id", where),
     name,
@@ -54,23 +63,62 @@ function companionOf(value: unknown): Companion {
     line: text(value, "line", where),
     portrait: text(value, "portrait", where),
     enterHref,
+    // #550: absent when none is published, so a Companion without lines reads exactly as before.
+    ...(goalLines ? { goalLines } : {}),
   };
 }
 
 /**
- * #527: a story's published closing line (#544: or carry line), or null when none is published
- * ("" from the database) or the database does not return it yet (the document then has no such
- * key: before migration 20261212000000 for the closing line, 20261214000000 for the carry line).
+ * #527: a story's published closing line (#544: or carry line; #550: or a goal-dialogue column), or
+ * null when none is published ("" from the database) or the database does not return it yet (the
+ * document then has no such key: before migration 20261212000000 for the closing line,
+ * 20261214000000 for the carry line, 20261215000000 for the goal-dialogue lines).
  */
-function publishedLineOf(
-  value: Row,
-  column: "closing_line" | "carry_line",
-  where: string,
-): string | null {
+function publishedLineOf(value: Row, column: string, where: string): string | null {
   const line = value[column];
   if (line === undefined || line === null) return null;
   if (typeof line !== "string") throw new Error(`${where}: ${column} is not text`);
   return line.trim() === "" ? null : line.trim();
+}
+
+/**
+ * #550: a published pool, one line per text line, without empty lines and the spaces around each;
+ * empty when none is published or the column is not returned yet (before migration 20261215000000).
+ */
+function publishedPoolOf(value: Row, column: string, where: string): string[] {
+  const pool = publishedLineOf(value, column, where);
+  if (pool === null) return [];
+  return pool
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+}
+
+/** #550: a story's published reactions and splitting lines, or null when none is published. */
+function storyGoalLinesOf(value: Row, where: string): StoryGoalLines | null {
+  const lines: StoryGoalLines = {
+    reactions: {
+      specific: publishedPoolOf(value, "goal_specific", where),
+      vague: publishedPoolOf(value, "goal_vague", where),
+      big: publishedPoolOf(value, "goal_big", where),
+    },
+    splitting: publishedPoolOf(value, "goal_splitting", where),
+  };
+  const any = [...Object.values(lines.reactions), lines.splitting].some((pool) => pool.length > 0);
+  return any ? lines : null;
+}
+
+/** #550: a Companion's published goal-dialogue lines, or null when none is published. */
+function companionGoalLinesOf(value: Row, where: string): CompanionGoalLines | null {
+  const notSure = publishedLineOf(value, "goal_not_sure", where);
+  const splitQuestion = publishedLineOf(value, "goal_split_question", where);
+  const planIntro = publishedLineOf(value, "goal_plan_intro", where);
+  if (!notSure && !splitQuestion && !planIntro) return null;
+  return {
+    ...(notSure ? { notSure } : {}),
+    ...(splitQuestion ? { splitQuestion } : {}),
+    ...(planIntro ? { planIntro } : {}),
+  };
 }
 
 function storyOf(value: unknown): Story {
@@ -82,6 +130,7 @@ function storyOf(value: unknown): Story {
   if (!isRow(inputs.stage_zero)) throw new Error(`${where}: stage_zero`);
   const closingLine = publishedLineOf(value, "closing_line", where);
   const carryLine = publishedLineOf(value, "carry_line", where);
+  const goalLines = storyGoalLinesOf(value, where);
   return {
     id: text(value, "id", where),
     companionId: text(value, "companion_id", where),
@@ -94,6 +143,7 @@ function storyOf(value: unknown): Story {
     // Absent when none is published, so a story without one reads exactly as before.
     ...(closingLine ? { closingLine } : {}),
     ...(carryLine ? { carryLine } : {}),
+    ...(goalLines ? { goalLines } : {}),
     inputs: {
       goal: text(inputs, "goal", where),
       facts: list(inputs.facts, `${where} facts`, isFact),

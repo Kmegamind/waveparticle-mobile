@@ -569,6 +569,48 @@ test("test_527_ac2_a_story_without_a_published_closing_line_behaves_as_today", a
   await expect(page.getByTestId("closing-line")).toHaveCount(0);
 });
 
+// #550 (GOAL-LINES-PER-STORY): a story's reactions are a story field, drafted and published in the
+// admin's story page, then shown in the goal dialogue of every Companion on that story, the
+// default one included. The account has finished bohr-difficulties, so its current story is the
+// next one; the lines are published on that story only, so no other test's dialogue (which opens
+// on the first story) sees them.
+test("test_550_ac1_a_published_reaction_is_shown_in_the_default_companions_dialogue", async ({
+  page,
+  context,
+}) => {
+  const story = "tolman-lecture";
+  const reaction = "Invented specific reaction of the next story.";
+  const finished = finishedSession("bohr-difficulties");
+  await signIn(context, baseUrlOf(page), finished.tables, { contentRole: "admin" });
+  // Not published yet: the dialogue shows the time question alone (AC3).
+  await page.goto("/goal");
+  await expect(page.locator('main.try-dialogue[data-ready="true"]')).toBeVisible();
+  await page.getByLabel("Your goal").fill("Write the methods section of my lab report");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".try-slip").nth(1)).toHaveText("How long do you have?");
+
+  await page.goto(`/admin/companions/oppenheimer/stories/${story}`);
+  const key = `opp.${story}.specific`;
+  await expect(fieldOf(page, key)).toContainText("Reaction: specific goal");
+  await expect(fieldOf(page, key)).toContainText("One line per row");
+  await save(page, key, reaction);
+  await expect(fieldOf(page, key).getByRole("status")).toHaveText(
+    "Draft v1 saved. The app still shows the published text.",
+  );
+  await fieldOf(page, key).getByRole("button", { name: "Publish v1" }).click();
+  await expect(fieldOf(page, key).getByRole("status")).toHaveText("Published v1.");
+  expect(((await appStory(story)) as { goal_specific?: string }).goal_specific).toBe(reaction);
+
+  await page.goto("/goal");
+  const dialogue = page.locator('main.try-dialogue[data-ready="true"]');
+  await expect(dialogue).toBeVisible();
+  await expect(dialogue.locator(".try-companion-name")).toHaveText("Oppenheimer");
+  await page.getByLabel("Your goal").fill("Write the methods section of my lab report");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.locator(".try-slip").nth(1)).toHaveText(`${reaction} How long do you have?`);
+  await expect(dialogue).not.toContainText(/Jemez|canyon|Dudley|McMillan/);
+});
+
 test("test_442_review_a_writer_cannot_publish_a_field", async ({ page, context }) => {
   const account = await signIn(context, baseUrlOf(page), undefined, { contentRole: "writer" });
   await storeDraft(account.token, "chr.mor.tags", "Cold · Patient");

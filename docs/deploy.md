@@ -334,6 +334,47 @@ After this change the content import (`scripts/content/import.mjs`) no longer ov
 Companion's name and tags or a story's title, period, goal sentence, "Who I am" and opening on rows
 that exist: the text published in the admin stays.
 
+### Goal-dialogue lines per story (#550)
+Every Companion's goal-dialogue lines are stored content (GOAL-LINES-PER-STORY,
+`docs/decisions/0045`): per story the reactions and splitting lines, per Companion his line after
+Not sure, his split question and his plan introduction. Run on dev first, then on prod. The
+migration can be applied **before or after the deploy**: until it runs, the dialogue shows the
+story's opening, no reaction (the time question alone), no splitting line and the neutral lines
+("Then thirty minutes.", "Do you want it split fine, or kept in a few broad pieces?", "Here is a
+plan. Change anything before you start."); the admin leaves the seven fields out (log
+`goal_lines_read_failed`); the import stops before any write. After the deploy and before any line
+is published, every Companion's dialogue looks like that too; nothing is broken.
+
+1. **Dry run of the migration.** Paste the "Dry run" query from the header of
+   `supabase/migrations/20261215000000_goal_lines.sql` into the SQL editor and **Run**: one row,
+   `f`, `f`, `0`. (`supabase db push --dry-run` lists only this file.)
+2. **Apply.** `supabase db push` (`docs/HUMAN_STEPS.md`, Apply migrations), or paste the file and
+   **Run**.
+3. **Check.** Run the header's "Check" queries: `t`, `t`, then `0` (no line published yet), then
+   `t`, then `t`.
+4. **Import the lines as drafts**, once per Companion folder that has `app/goal_lines.json`:
+
+   ```sh
+   node scripts/content/import-drafts.mjs <export folder> --goal-lines --dry-run > goal-lines-dry-run.sql
+   node scripts/content/import-drafts.mjs <export folder> --goal-lines > goal-lines.sql
+   node scripts/content/import-drafts.mjs <export folder> --goal-lines --check > goal-lines-check.sql
+   ```
+
+   Run the dry run first: it stops with an error that starts "Dry run: nothing was changed." and
+   lists the counts (expect "published rows changed: 0" and "lines phones read, changed: 0"). Then
+   run the import, then the check: every row should start with `ok`. The files hold story text:
+   paste them straight into the SQL editor and never save them in the repository.
+5. **Publish** each line in the admin: the story page (`/admin/companions/<id>/stories/<story>`)
+   for the reactions and splitting lines, the Companion page's Profile tab for his three lines. The
+   dialogue shows a line within a minute of its publish.
+
+Undo of the import (only its own unpublished drafts; a published line is rolled back in the
+admin): `node scripts/content/import-drafts.mjs <export folder> --goal-lines --undo --dry-run`
+(reports `drafts removed`), then the same without `--dry-run`. Undo of the migration: the "Undo"
+block in the migration's header, in the SQL editor; it restores the functions and the checks
+**before** it drops the columns, and removes the seven fields' versions and their Publish history
+rows (with the CLI, then `supabase migration repair --status reverted 20261215000000`).
+
 ## Prompt editing
 Editing the prompts in the admin (#308, `docs/decisions/0025`): run
 `supabase/migrations/20261125000000_prompt_editing.sql` after the prompts migration and its import

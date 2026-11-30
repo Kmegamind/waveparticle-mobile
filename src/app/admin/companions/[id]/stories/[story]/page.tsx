@@ -30,8 +30,8 @@ const textList = (value: unknown): string[] =>
   Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
 // One story's fields (#309): title, period, goal sentence, "Who I am", opening, Life Path
-// description, and (#527) the made-ahead closing line and carry line, each a draft until an admin
-// publishes. The model-only inputs are shown read-only;
+// description, (#527) the made-ahead closing line and carry line, and (#550) the goal dialogue's
+// reactions and splitting lines, each a draft until an admin publishes. The model-only inputs are shown read-only;
 // editing them comes later. The cards of the story are on ADM-06 (#304).
 export default async function AdminStoryFields({
   params,
@@ -50,7 +50,14 @@ export default async function AdminStoryFields({
   if (data.ok && (!companion || !story)) notFound();
   const fields =
     companion && story
-      ? storyFields(companion.key_code, story, data.stories, data.fields, data.closingLines)
+      ? storyFields(
+          companion.key_code,
+          story,
+          data.stories,
+          data.fields,
+          data.closingLines,
+          data.goalLines,
+        )
       : null;
   const stage = inputs?.stageZero ?? {};
   const people = Object.entries(
@@ -94,6 +101,7 @@ export default async function AdminStoryFields({
               <FieldEditor
                 choices={entry.choices}
                 field={entry.view}
+                help={entry.help}
                 key={entry.view.key}
                 label={entry.label}
                 limit={entry.limit}
@@ -104,6 +112,12 @@ export default async function AdminStoryFields({
               <p className="admin-notice" role="alert">
                 The closing line and the carry line are not available yet: their database change has
                 not been applied.
+              </p>
+            )}
+            {data.goalLines ? null : (
+              <p className="admin-notice" role="alert">
+                The goal dialogue&rsquo;s reactions and splitting lines are not available yet: their
+                database change has not been applied.
               </p>
             )}
           </section>
