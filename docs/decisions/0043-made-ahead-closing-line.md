@@ -22,6 +22,7 @@ CLOSING-AHEAD and PUBLISH-FIRST say the closing line is made ahead with the stor
 ## Consequences
 - The migration can be applied before or after the deploy: without it END is live as before, and every admin reader reads the stories again without the two columns and logs `closing_lines_read_failed` (the story page says the two lines are not available). Editing and importing the lines need it.
 - Home shows the carried line of the newest finished session only, so after a session that ended on a made-ahead closing line Home shows no carried line, never an earlier story's (#535 review).
+  - Changed (2026-11-29, #544, CARRY-ON-END): when the story has a published carry line it is saved on the session with the closing line, so Home shows it. Without one, Home still shows no carried line.
 - A published closing line is readable by any signed-in account that can read the story row (as its title or opening), also before the account finishes the story.
 - With a made-ahead closing line END shows no carried line until the owner decides where the carry line goes (STORY-LINES-LATER). Changed 2026-11-29 by CARRY-ON-END (#544): END shows the story's published carry line under the published closing line (migration `20261214000000_story_carry_line_on_end.sql`).
 - A line with a year, a date or an age is imported as a draft but cannot be published until it is edited (one of Oppenheimer's exported carry lines has a year).
