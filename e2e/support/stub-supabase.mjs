@@ -183,8 +183,24 @@ const seededContentRows = () => {
   const rows = readContentRows();
   return {
     ...rows,
-    companions: rows.companions.map((row) => ({ ...row, who: "" })),
-    stories: rows.stories.map((row) => ({ ...row, path: "", closing_line: "", carry_line: "" })),
+    // #550: the goal-dialogue columns of 20261215000000, empty until published.
+    companions: rows.companions.map((row) => ({
+      ...row,
+      who: "",
+      goal_not_sure: "",
+      goal_split_question: "",
+      goal_plan_intro: "",
+    })),
+    stories: rows.stories.map((row) => ({
+      ...row,
+      path: "",
+      closing_line: "",
+      carry_line: "",
+      goal_specific: "",
+      goal_vague: "",
+      goal_big: "",
+      goal_splitting: "",
+    })),
   };
 };
 let contentRows = seededContentRows();
@@ -192,7 +208,8 @@ let contentRows = seededContentRows();
 let contentFields = [];
 /**
  * What get_story_content returns: without the two #309 columns, as the real function; the published
- * closing line (#527) and carry line (#544, migration 20261214000000) are returned.
+ * closing line (#527), carry line (#544, migration 20261214000000) and goal-dialogue lines (#550,
+ * 20261215000000) are returned.
  */
 const without = (row, column) =>
   Object.fromEntries(Object.entries(row).filter(([name]) => name !== column));
@@ -337,18 +354,31 @@ const STORY_COLUMN = {
   path: "path",
   closing: "closing_line",
   carry: "carry_line",
+  // #550
+  specific: "goal_specific",
+  vague: "goal_vague",
+  big: "goal_big",
+  splitting: "goal_splitting",
 };
+
+/** #550: a Companion field and the column it writes (the others write the column of their name). */
+const COMPANION_COLUMN = {
+  not_sure: "goal_not_sure",
+  split_question: "goal_split_question",
+  plan_intro: "goal_plan_intro",
+};
+const companionColumn = (field) => COMPANION_COLUMN[field] ?? field;
 
 /** What a field key names and the text shown now (private.resolve_content_field), or null. */
 function resolveField(key) {
   const own = String(key).match(
-    /^chr\.([a-z]{2,8})\.(name|tags|who|period)(\.([1-9][0-9]{0,2}))?$/,
+    /^chr\.([a-z]{2,8})\.(name|tags|who|not_sure|split_question|plan_intro|period)(\.([1-9][0-9]{0,2}))?$/,
   );
   if (own) {
     const companion = contentRows.companions.find((row) => row.key_code === own[1]);
     if (!companion || (own[2] === "period") !== (own[4] !== undefined)) return null;
     if (own[2] !== "period")
-      return { companion, story: null, field: own[2], current: companion[own[2]] };
+      return { companion, story: null, field: own[2], current: companion[companionColumn(own[2])] };
     const period = Number(own[4]);
     const first = storyPeriods(companion.id).find((row) => row.number === period);
     return first
@@ -356,7 +386,7 @@ function resolveField(key) {
       : null;
   }
   const storyKey = String(key).match(
-    /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry)$/,
+    /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry|specific|vague|big|splitting)$/,
   );
   if (!storyKey) return null;
   const companion = contentRows.companions.find((row) => row.key_code === storyKey[1]);
@@ -396,7 +426,7 @@ function setPublishedField(target, key, version, action, user) {
   chosen.published_at = new Date().toISOString();
   if (!target.story && target.field === "period") {
     for (const row of periods) if (row.number === target.period) row.story.period = chosen.body;
-  } else if (!target.story) target.companion[target.field] = chosen.body;
+  } else if (!target.story) target.companion[companionColumn(target.field)] = chosen.body;
   else target.story[STORY_COLUMN[target.field]] = chosen.body;
   publishHistory.push({
     id: nextHistoryId++,

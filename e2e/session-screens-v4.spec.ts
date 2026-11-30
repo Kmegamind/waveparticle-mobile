@@ -73,7 +73,9 @@ test.describe("goal dialogue", () => {
     await toTime(page);
     const slips = page.locator(".try-slip");
     await expect(slips).toHaveCount(2);
-    await expect(slips.nth(1)).toHaveText(/^That .+\. How long do you have\?$/);
+    // #550: his reaction comes from the story's published pools and shares this slip
+    // (timeQuestionSlip); the seed story has none published, so the question stands alone.
+    await expect(slips.nth(1)).toHaveText(/How long do you have\?$/);
     const mine = page.locator(".try-you").first();
     await expect(mine).toHaveText(GOAL);
     await expect(mine).toHaveCSS("border-radius", "16px 16px 4px");
@@ -91,8 +93,9 @@ test.describe("goal dialogue", () => {
   }) => {
     await toSplit(page);
     await expect(page.locator(".try-you").last()).toHaveText("60 min");
+    // #550: the Companion's published split question, or the neutral app line.
     await expect(page.locator(".try-slip").last()).toHaveText(
-      "Do you want it cut fine, or kept in a few broad pieces?",
+      "Do you want it split fine, or kept in a few broad pieces?",
     );
     await expect(page.getByText("Then I will keep to the same span.")).toHaveCount(0);
     for (const name of ["Split it finer", "Keep it broad"]) {
@@ -109,13 +112,13 @@ test.describe("goal dialogue", () => {
     await expect(page.locator(".try-slip").last()).toBeInViewport();
   });
 
-  test("#235 Not sure answers with the prototype's line", async ({ page }) => {
+  test("#235 #550 Not sure answers with the neutral line when he has none published", async ({
+    page,
+  }) => {
     await toTime(page);
     await page.getByRole("button", { name: "Not sure" }).click();
     await expect(page.locator(".try-you").last()).toHaveText("Not sure");
-    await expect(
-      page.getByText("Then thirty minutes. Long enough to start, short enough to keep."),
-    ).toBeVisible();
+    await expect(page.getByText("Then thirty minutes.", { exact: true })).toBeVisible();
   });
 
   test("GOAL-TIME the time read from the line is a caption with Change", async ({ page }) => {
@@ -400,8 +403,9 @@ test.describe("the plan", () => {
     page,
   }) => {
     await toPlan(page);
+    // #550: the Companion's published plan introduction, or the neutral app line.
     await expect(page.locator(".try-slip").last()).toHaveText(
-      "Here is how I would cut it. Argue with it now, in ink, where it’s cheap.",
+      "Here is a plan. Change anything before you start.",
     );
     const start = dock(page).getByRole("button", { name: "Start", exact: true });
     const startBox = await box(start);

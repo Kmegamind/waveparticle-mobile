@@ -67,6 +67,17 @@
 // every story field); END then shows the published closing line. The carry line is stored and
 // edited only. Run it once per Companion folder that has the file:
 //   node scripts/content/import-drafts.mjs <export folder> --closing-lines [--dry-run | --check | --undo [--dry-run]]
+//
+// Goal-dialogue lines (#550, GOAL-LINES-PER-STORY). With --goal-lines the export folder needs only
+// app/companion.json and app/goal_lines.json ({ "companion": { not_sure, split_question,
+// plan_intro }, "stories": { "<story id>": { "reactions": { specific, vague, big }, "splitting" } } },
+// each pool a list of lines); every story must already be his in the database, and migration
+// 20261215000000 applied. Each pool becomes a draft of the story field <code>.<story>.specific,
+// .vague, .big or .splitting (its lines joined by line breaks), and each Companion line a draft of
+// chr.<code>.not_sure, .split_question or .plan_intro, by the same rules as the closing lines.
+// An admin publishes each in the admin; the goal dialogue then shows the published lines. Run it
+// once per Companion folder that has the file:
+//   node scripts/content/import-drafts.mjs <export folder> --goal-lines [--dry-run | --check | --undo [--dry-run]]
 
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -572,7 +583,8 @@ function readStageZeroUpdate(base, id, cards, parts, problems) {
 const literal = (value) => {
   if (value === null) return "null";
   if (typeof value === "number") return String(value);
-  if (!/^[a-z0-9.-]+$/.test(value)) throw new Error(`unsafe value ${value}`);
+  // #550: field names and Companion keys hold an underscore (chr.snp.not_sure).
+  if (!/^[a-z0-9._-]+$/.test(value)) throw new Error(`unsafe value ${value}`);
   return `'${value}'`;
 };
 const ids = (rows) => rows.map((row) => `'${row.id}'`).join(", ");
@@ -1228,37 +1240,250 @@ export function readClosingLineExport(folder, { repo = REPO } = {}) {
   return { companion: { id: own.id, key_code: own.keyCode }, stories, lines: rows };
 }
 
+// ---- #550: goal-dialogue lines ----------------------------------------------------------------
+
+/** #550: the story pools of app/goal_lines.json, their content_fields names and limits (FIELD_LIMITS). */
+export const GOAL_POOL_FIELDS = [
+  { source: "specific", field: "specific", reaction: true },
+  { source: "vague", field: "vague", reaction: true },
+  { source: "big", field: "big", reaction: true },
+  { source: "splitting", field: "splitting", reaction: false },
+];
+/** #550: the Companion's lines of app/goal_lines.json and their content_fields names. */
+export const GOAL_COMPANION_FIELDS = [
+  { source: "not_sure", field: "not_sure" },
+  { source: "split_question", field: "split_question" },
+  { source: "plan_intro", field: "plan_intro" },
+];
+/** #550: a pool's lines joined by line breaks (FIELD_LIMITS of the pools), and one Companion line. */
+export const GOAL_LIMITS = { pool: 400, companion: 200 };
+
+/**
+ * #550: the problem of one line, or null: a non-empty string on one line.
+ * @param {unknown} text
+ */
+const lineProblem = (text) =>
+  typeof text !== "string" || text.trim() === ""
+    ? "is empty"
+    : /[\r\n]/.test(text)
+      ? "is not one line"
+      : null;
+
+/**
+ * #550: reads app/companion.json and app/goal_lines.json for the --goal-lines mode, in the shape
+ * agreed with the story pipeline:
+ *   { "companion": { "not_sure", "split_question", "plan_intro" },
+ *     "stories": { "<story id>": { "reactions": { "specific": [..], "vague": [..], "big": [..] },
+ *                                   "splitting": [..] } } }
+ * Every field is required: the three Companion lines (each one non-empty line of at most 200
+ * characters), at least one story, and per story the three reaction pools and the splitting pool,
+ * each a non-empty list of non-empty one-line strings whose lines, joined by line breaks, take at
+ * most 400 characters. A reaction is never a question (FLOW 4.3, GD2). An unknown key is a
+ * problem, so a misspelt field is never skipped silently. Whether each story is this Companion's
+ * is checked in the database (the guard). Each line is stored without the spaces around it.
+ * Throws with one line per problem; nothing is printed then.
+ * @param {string} folder
+ * @param {{ repo?: string }} [options]
+ */
+export function readGoalLineExport(folder, { repo = REPO } = {}) {
+  const base = outsideRepository(folder);
+  const problems = [];
+  const exported = readJson(base, path.join("app", "companion.json"), problems);
+  const file = path.join("app", "goal_lines.json");
+  const lines = readJson(base, file, problems);
+  if (problems.length > 0) throw new Error(refusal(problems));
+  const companions = JSON.parse(readFileSync(path.join(repo, COMPANIONS_FILE), "utf8"));
+  const own = companions.find((row) => row.id === exported?.id);
+  if (!own) throw new Error(refusal([`no Companion ${exported?.id} in ${COMPANIONS_FILE}`]));
+  if (exported.keyCode !== own.keyCode) {
+    problems.push(
+      `keyCode ${exported.keyCode} does not match ${own.keyCode} in ${COMPANIONS_FILE}`,
+    );
+  }
+  if (exported.name !== own.name)
+    problems.push(`app/companion.json: name differs from ${COMPANIONS_FILE}`);
+  if (!isRow(lines)) {
+    problems.push(`${file}: not an object with companion and stories`);
+    throw new Error(refusal(problems));
+  }
+  for (const key of Object.keys(lines)) {
+    if (key !== "companion" && key !== "stories") problems.push(`${file}: unknown key ${key}`);
+  }
+  const rows = [];
+  const companion = lines.companion;
+  if (!isRow(companion)) {
+    problems.push("companion: not an object with not_sure, split_question and plan_intro");
+  } else {
+    const known = GOAL_COMPANION_FIELDS.map(({ source }) => source);
+    for (const key of Object.keys(companion)) {
+      if (!known.includes(key)) problems.push(`companion: unknown key ${key}`);
+    }
+    for (const { source, field } of GOAL_COMPANION_FIELDS) {
+      const problem = lineProblem(companion[source]);
+      if (problem) problems.push(`companion.${source} ${problem}`);
+      else if (companion[source].trim().length > GOAL_LIMITS.companion)
+        problems.push(`companion.${source} is longer than ${GOAL_LIMITS.companion} characters`);
+      else
+        rows.push({
+          key: `chr.${own.keyCode}.${field}`,
+          story_id: null,
+          field,
+          body: companion[source].trim(),
+        });
+    }
+  }
+  const storyEntries = isRow(lines.stories) ? Object.entries(lines.stories) : [];
+  if (storyEntries.length === 0) problems.push("stories: no stories");
+  const stories = [];
+  for (const [id, entry] of storyEntries) {
+    if (!SAFE_ID.test(id)) {
+      problems.push(`${id}: the story id is not a slug`);
+      continue;
+    }
+    if (!isRow(entry) || !isRow(entry.reactions)) {
+      problems.push(`${id}: not an object with reactions and splitting`);
+      continue;
+    }
+    stories.push({ id });
+    for (const key of Object.keys(entry)) {
+      if (key !== "reactions" && key !== "splitting") problems.push(`${id}: unknown key ${key}`);
+    }
+    for (const key of Object.keys(entry.reactions)) {
+      if (!["specific", "vague", "big"].includes(key))
+        problems.push(`${id}: unknown reaction ${key}`);
+    }
+    for (const { source, field, reaction } of GOAL_POOL_FIELDS) {
+      const where = reaction ? `${id}: reactions.${source}` : `${id}: splitting`;
+      const pool = reaction ? entry.reactions[source] : entry.splitting;
+      if (!Array.isArray(pool) || pool.length === 0) {
+        problems.push(`${where} is not a list of lines`);
+        continue;
+      }
+      const before = problems.length;
+      pool.forEach((line, at) => {
+        const problem = lineProblem(line);
+        if (problem) problems.push(`${where} line ${at + 1} ${problem}`);
+        else if (reaction && line.includes("?"))
+          problems.push(`${where} line ${at + 1} is a question (a reaction never is)`);
+      });
+      if (problems.length > before) continue;
+      const body = pool.map((line) => line.trim()).join("\n");
+      if (body.length > GOAL_LIMITS.pool) {
+        problems.push(`${where} is longer than ${GOAL_LIMITS.pool} characters`);
+        continue;
+      }
+      rows.push({ key: `${own.keyCode}.${id}.${field}`, story_id: id, field, body });
+    }
+  }
+  if (problems.length > 0) throw new Error(refusal(problems));
+  return { companion: { id: own.id, key_code: own.keyCode }, stories, lines: rows };
+}
+
+// ---- #527 and #550: line fields imported as drafts ----------------------------------------------
+
+/**
+ * What differs between the line imports (#527 closing lines, #550 goal-dialogue lines); the SQL
+ * they print is otherwise one and the same (`lineFieldsSql`, `lineFieldsCheckSql`,
+ * `lineFieldsUndoSql`).
+ * @typedef {{
+ *   flag: string,
+ *   issue: string,
+ *   what: string,
+ *   fields: string[],
+ *   migration: string,
+ *   columns: [string, string][],
+ *   companionFields: boolean,
+ *   shownBefore: (id: string) => string[],
+ *   shownChanged: string[],
+ * }} LineSpec
+ */
+
+/** @type {LineSpec} */
+const CLOSING_SPEC = {
+  flag: "--closing-lines",
+  issue: "#527",
+  what: "the closing lines and carry lines",
+  fields: ["closing", "carry"],
+  migration: "20261212000000_story_closing_lines.sql",
+  columns: [["stories", "closing_line"]],
+  companionFields: false,
+  shownBefore: (id) => [
+    "create temporary table import_shown_before on commit drop as",
+    `  select id, closing_line, carry_line from public.stories where companion_id = '${id}';`,
+  ],
+  shownChanged: [
+    "  union all select 9, 'lines phones read, changed', (select count(*) from import_shown_before b join public.stories s on s.id = b.id",
+    "    where s.closing_line <> b.closing_line or s.carry_line <> b.carry_line)::int, null",
+  ],
+};
+
+/** @type {LineSpec} */
+const GOAL_SPEC = {
+  flag: "--goal-lines",
+  issue: "#550",
+  what: "the goal-dialogue lines",
+  fields: ["specific", "vague", "big", "splitting", "not_sure", "split_question", "plan_intro"],
+  migration: "20261215000000_goal_lines.sql",
+  columns: [
+    ["stories", "goal_splitting"],
+    ["companions", "goal_plan_intro"],
+  ],
+  companionFields: true,
+  shownBefore: (id) => [
+    "create temporary table import_shown_before on commit drop as",
+    `  select id, goal_specific, goal_vague, goal_big, goal_splitting from public.stories where companion_id = '${id}';`,
+    "create temporary table import_shown_companion_before on commit drop as",
+    `  select id, goal_not_sure, goal_split_question, goal_plan_intro from public.companions where id = '${id}';`,
+  ],
+  shownChanged: [
+    "  union all select 9, 'lines phones read, changed', ((select count(*) from import_shown_before b join public.stories s on s.id = b.id",
+    "    where s.goal_specific <> b.goal_specific or s.goal_vague <> b.goal_vague or s.goal_big <> b.goal_big or s.goal_splitting <> b.goal_splitting)",
+    "    + (select count(*) from import_shown_companion_before b join public.companions c on c.id = b.id",
+    "    where c.goal_not_sure <> b.goal_not_sure or c.goal_split_question <> b.goal_split_question or c.goal_plan_intro <> b.goal_plan_intro))::int, null",
+  ],
+};
+
 /** The lines of the file as a temporary table (dropped at the end). */
-function closingLineTable(rows, { bodies = true } = {}) {
+function lineTable(rows, spec, { bodies = true } = {}) {
   const values = rows.lines.map(
     (line) =>
       `  (${literal(line.key)}, ${literal(line.story_id)}, ${literal(line.field)}, ${bodies ? quote(line.body) : `'${md5(line.body)}'`})`,
   );
   return [
-    `create temporary table import_lines (key text primary key, story_id text not null, field text not null, ${bodies ? "body" : "digest"} text not null) on commit drop;`,
+    `create temporary table import_lines (key text primary key, story_id text${spec.companionFields ? "" : " not null"}, field text not null, ${bodies ? "body" : "digest"} text not null) on commit drop;`,
     `insert into import_lines (key, story_id, field, ${bodies ? "body" : "digest"}) values`,
     `${values.join(",\n")};`,
   ];
 }
 
-/** This import's own drafts of a closing or carry field: written by no editor, never published, above the last published version. */
+/** This import's own drafts of a line field: written by no editor, never published, above the last published version. */
 const importLineDraft = (alias) =>
   `${alias}.created_by is null and not ${alias}.published and ${alias}.published_at is null
     and ${alias}.version > coalesce((select max(e.version) from public.content_fields e where e.key = ${alias}.key and e.published_at is not null), 0)`;
 
-/** The closing and carry field rows of this Companion. */
-const closingRowsOf = (id) =>
-  `public.content_fields f where f.companion_id = '${id}' and f.field in ('closing', 'carry')`;
+/** The field rows of this Companion that the import writes. */
+const lineRowsOf = (id, spec) =>
+  `public.content_fields f where f.companion_id = '${id}' and f.field in (${spec.fields.map((field) => `'${field}'`).join(", ")})`;
+
+/** The rows of the file's stories (#550: and the Companion's own fields). */
+const lineScope = (rows, spec) =>
+  spec.companionFields
+    ? `(f.story_id in (${ids(rows.stories)}) or f.story_id is null)`
+    : `f.story_id in (${ids(rows.stories)})`;
 
 /** Stops before any write: the migration must be applied, and every story must be his. */
-function closingGuard(rows, nothing) {
+function lineGuard(rows, spec, nothing) {
   const id = rows.companion.id;
+  const column = ([table, name]) =>
+    `      where table_schema = 'public' and table_name = '${table}' and column_name = '${name}')`;
   return [
     "do $guard$",
     "begin",
-    "  if not exists (select 1 from information_schema.columns",
-    "      where table_schema = 'public' and table_name = 'stories' and column_name = 'closing_line') then",
-    `    raise exception 'apply 20261212000000_story_closing_lines.sql first; ${nothing}';`,
+    ...spec.columns.flatMap((pair, at) => [
+      `  ${at === 0 ? "if not" : "  or not"} exists (select 1 from information_schema.columns`,
+      `${column(pair)}${at === spec.columns.length - 1 ? " then" : ""}`,
+    ]),
+    `    raise exception 'apply ${spec.migration} first; ${nothing}';`,
     "  end if;",
     `  if not exists (select 1 from public.companions where id = '${id}') then`,
     `    raise exception 'no Companion ${id} in the database; ${nothing}';`,
@@ -1273,28 +1498,28 @@ function closingGuard(rows, nothing) {
 }
 
 /**
- * #527: the SQL of --closing-lines, in one transaction: each story's closing line and carry line
- * as drafts in content_fields (keys <code>.<story>.closing and .carry). Nothing is published and
- * no published version changes; an admin publishes each line in the admin's story page, which
+ * The SQL of a line import, in one transaction: each line as a draft in content_fields. Nothing is
+ * published and no published version changes; an admin publishes each line in the admin, which
  * writes a Publish history row. Run again, it writes the file's text into its own drafts, removes
  * its own drafts of keys the file no longer has, leaves a key alone whose newest version holds the
  * file's text, and keeps an editor's unpublished draft ("kept: editor draft"), as #516 does for
  * cards. The dry run stops with its report as an error and changes nothing.
- * @param {ReturnType<typeof readClosingLineExport>} rows
+ * @param {{ companion: { id: string }, stories: { id: string }[], lines: { key: string, story_id: string | null, field: string, body: string }[] }} rows
+ * @param {LineSpec} spec
  * @param {{ dryRun?: boolean }} [options]
  */
-export function closingLinesSql(rows, { dryRun = false } = {}) {
+function lineFieldsSql(rows, spec, { dryRun = false } = {}) {
   const c = rows.companion;
   const newest =
     "join lateral (select e.version, e.body, e.published, e.published_at, e.created_by from public.content_fields e where e.key = i.key order by e.version desc limit 1) n on true";
   const lines = [
-    `-- Draft import of the closing lines and carry lines of ${c.id} (scripts/content/import-drafts.mjs --closing-lines, #527): ${rows.stories.length} stories, ${rows.lines.length} lines. Nothing is published.`,
+    `-- Draft import of ${spec.what} of ${c.id} (scripts/content/import-drafts.mjs ${spec.flag}, ${spec.issue}): ${rows.stories.length} stories, ${rows.lines.length} lines. Nothing is published.`,
     "-- Holds story text: run it in the SQL editor only; never save it in the repository.",
     ...(dryRun ? ["-- DRY RUN: stops with its report; nothing is kept."] : []),
     "begin;",
     "set local standard_conforming_strings = on;",
-    ...closingLineTable(rows),
-    ...closingGuard(rows, "nothing was written"),
+    ...lineTable(rows, spec),
+    ...lineGuard(rows, spec, "nothing was written"),
     "-- An editor's unpublished draft (saved in the admin) is left alone, so nobody's edit is buried.",
     "create temporary table import_lines_kept on commit drop as",
     `  select i.key from import_lines i ${newest}`,
@@ -1302,13 +1527,12 @@ export function closingLinesSql(rows, { dryRun = false } = {}) {
     ...(dryRun
       ? [
           "create temporary table import_lines_before on commit drop as",
-          `  select f.key, f.version, f.body, f.published, f.published_at from ${closingRowsOf(c.id)};`,
-          "create temporary table import_shown_before on commit drop as",
-          `  select id, closing_line, carry_line from public.stories where companion_id = '${c.id}';`,
+          `  select f.key, f.version, f.body, f.published, f.published_at from ${lineRowsOf(c.id, spec)};`,
+          ...spec.shownBefore(c.id),
         ]
       : []),
     "-- 1. Drafts of an earlier run of this import whose keys the file no longer has.",
-    `delete from ${closingRowsOf(c.id)}`,
+    `delete from ${lineRowsOf(c.id, spec)}`,
     "  and not exists (select 1 from import_lines i where i.key = f.key)",
     `  and ${importLineDraft("f")};`,
     "-- 2. This import's own draft, when it is still the key's newest version: the file's text again.",
@@ -1339,7 +1563,7 @@ export function closingLinesSql(rows, { dryRun = false } = {}) {
     "  report text;",
     "begin",
     "with after as (",
-    `  select f.key, f.version, f.body, f.published, f.published_at from ${closingRowsOf(c.id)}`,
+    `  select f.key, f.version, f.body, f.published, f.published_at from ${lineRowsOf(c.id, spec)}`,
     "), pairs as (",
     "  select a.key as a_key, b.key as b_key,",
     "    coalesce(a.published, false) or a.published_at is not null or coalesce(b.published, false) or b.published_at is not null as live,",
@@ -1360,8 +1584,7 @@ export function closingLinesSql(rows, { dryRun = false } = {}) {
     "  union all select 7, 'lines of the file already published with this text', (select count(*) from import_lines i join newest n on n.key = i.key",
     "    where n.body = i.body and (n.published or n.published_at is not null))::int, null",
     "  union all select 8, 'published rows changed', (select count(*) from pairs where live and differs)::int, null",
-    "  union all select 9, 'lines phones read, changed', (select count(*) from import_shown_before b join public.stories s on s.id = b.id",
-    "    where s.closing_line <> b.closing_line or s.carry_line <> b.carry_line)::int, null",
+    ...spec.shownChanged,
     "  union all select 10, 'kept: editor draft', (select count(*) from import_lines_kept)::int, null",
     "  union all select 11, 'editor draft kept', null, key from import_lines_kept",
     ") summary;",
@@ -1375,20 +1598,21 @@ export function closingLinesSql(rows, { dryRun = false } = {}) {
 }
 
 /**
- * #527: a read-only SELECT comparing his closing and carry lines with the file by md5, one row per
- * key of either: the newest version against the file. Only keys and results are printed.
- * @param {ReturnType<typeof readClosingLineExport>} rows
+ * A read-only SELECT comparing his line fields with the file by md5, one row per key of either:
+ * the newest version against the file. Only keys and results are printed.
+ * @param {{ companion: { id: string }, lines: { key: string, body: string }[] }} rows
+ * @param {LineSpec} spec
  */
-export function closingLinesCheckSql(rows) {
+function lineFieldsCheckSql(rows, spec) {
   const c = rows.companion;
   const expected = rows.lines.map((line) => `  ('${line.key}', '${md5(line.body)}')`);
   return [
-    `-- Read only: the closing lines and carry lines of ${c.id} against the file (#527). Every row should start with ok.`,
+    `-- Read only: ${spec.what} of ${c.id} against the file (${spec.issue}). Every row should start with ok.`,
     "with expected (key, digest) as (values",
     expected.join(",\n"),
     "), newest as (",
     "  select distinct on (f.key) f.key, md5(f.body) as digest, f.published, f.published_at, f.created_by",
-    `  from ${closingRowsOf(c.id)} order by f.key, f.version desc`,
+    `  from ${lineRowsOf(c.id, spec)} order by f.key, f.version desc`,
     ")",
     "select coalesce(x.key, n.key) as item,",
     "  case",
@@ -1408,35 +1632,36 @@ export function closingLinesCheckSql(rows) {
 }
 
 /**
- * #527: the undo of --closing-lines: removes this import's own drafts of the file's stories, and
- * nothing else (published versions, versions that were ever published and editors' drafts stay;
- * an admin rolls a published line back in the admin). It stops, removing nothing, when a story of
- * the file is not this Companion's. The dry run reports how many drafts it would remove, as an
- * error, and changes nothing.
- * @param {ReturnType<typeof readClosingLineExport>} rows
+ * The undo of a line import: removes this import's own drafts of the file's stories (#550: and of
+ * the Companion's own fields), and nothing else (published versions, versions that were ever
+ * published and editors' drafts stay; an admin rolls a published line back in the admin). It
+ * stops, removing nothing, when a story of the file is not this Companion's. The dry run reports
+ * how many drafts it would remove, as an error, and changes nothing.
+ * @param {{ companion: { id: string }, stories: { id: string }[] }} rows
+ * @param {LineSpec} spec
  * @param {{ dryRun?: boolean }} [options]
  */
-export function closingLinesUndoSql(rows, { dryRun = false } = {}) {
+function lineFieldsUndoSql(rows, spec, { dryRun = false } = {}) {
   const id = rows.companion.id;
   return [
-    `-- Undo of the draft import of the closing lines and carry lines of ${id} (scripts/content/import-drafts.mjs --closing-lines, #527).`,
+    `-- Undo of the draft import of ${spec.what} of ${id} (scripts/content/import-drafts.mjs ${spec.flag}, ${spec.issue}).`,
     ...(dryRun ? ["-- DRY RUN: stops with its report; nothing is kept."] : []),
     "begin;",
-    ...closingGuard(rows, "nothing was removed"),
+    ...lineGuard(rows, spec, "nothing was removed"),
     "do $undo$",
     "declare",
     "  removed integer;",
     "  published_left integer;",
     "begin",
     "  with gone as (",
-    `    delete from ${closingRowsOf(id)}`,
-    `      and f.story_id in (${ids(rows.stories)})`,
+    `    delete from ${lineRowsOf(id, spec)}`,
+    `      and ${lineScope(rows, spec)}`,
     `      and ${importLineDraft("f")}`,
     "      returning f.key",
     "  )",
     "  select count(*) into removed from gone;",
     "  select count(*) into published_left",
-    `    from ${closingRowsOf(id)} and f.story_id in (${ids(rows.stories)}) and f.published;`,
+    `    from ${lineRowsOf(id, spec)} and ${lineScope(rows, spec)} and f.published;`,
     ...(dryRun
       ? [
           "  raise exception 'Dry run: nothing was changed.%', E'\\n' || 'drafts removed: ' || removed",
@@ -1449,6 +1674,42 @@ export function closingLinesUndoSql(rows, { dryRun = false } = {}) {
     "",
   ].join("\n");
 }
+
+/**
+ * #527: the SQL of --closing-lines: each story's closing line and carry line as drafts in
+ * content_fields (keys <code>.<story>.closing and .carry), by the rules of `lineFieldsSql`.
+ * @param {ReturnType<typeof readClosingLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export const closingLinesSql = (rows, options) => lineFieldsSql(rows, CLOSING_SPEC, options);
+/** #527: the read-only md5 check of --closing-lines. @param {ReturnType<typeof readClosingLineExport>} rows */
+export const closingLinesCheckSql = (rows) => lineFieldsCheckSql(rows, CLOSING_SPEC);
+/**
+ * #527: the undo of --closing-lines.
+ * @param {ReturnType<typeof readClosingLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export const closingLinesUndoSql = (rows, options) =>
+  lineFieldsUndoSql(rows, CLOSING_SPEC, options);
+
+/**
+ * #550: the SQL of --goal-lines: each story's four pools (keys <code>.<story>.specific | vague |
+ * big | splitting, one line per text line) and the Companion's three lines (keys
+ * chr.<code>.not_sure | split_question | plan_intro) as drafts in content_fields, by the rules of
+ * `lineFieldsSql`. Nothing is published; the dialogue shows nothing new until an admin publishes.
+ * @param {ReturnType<typeof readGoalLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export const goalLinesSql = (rows, options) => lineFieldsSql(rows, GOAL_SPEC, options);
+/** #550: the read-only md5 check of --goal-lines. @param {ReturnType<typeof readGoalLineExport>} rows */
+export const goalLinesCheckSql = (rows) => lineFieldsCheckSql(rows, GOAL_SPEC);
+/**
+ * #550: the undo of --goal-lines: only this import's own drafts of the file's stories and of the
+ * Companion's three lines.
+ * @param {ReturnType<typeof readGoalLineExport>} rows
+ * @param {{ dryRun?: boolean }} [options]
+ */
+export const goalLinesUndoSql = (rows, options) => lineFieldsUndoSql(rows, GOAL_SPEC, options);
 
 // ---- #502 AC4: no text of the export in the changed files --------------------------------------
 
@@ -1549,27 +1810,36 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
   const keep = args.includes("--keep-published");
   // #527: the closing lines and carry lines of app/closing_lines.json, as drafts.
   const closing = args.includes("--closing-lines");
-  const modes = new Set(["--extra", "--base", "--keep-published", "--closing-lines"]);
+  // #550: the goal-dialogue lines of app/goal_lines.json, as drafts.
+  const goal = args.includes("--goal-lines");
+  const modes = new Set([
+    "--extra",
+    "--base",
+    "--keep-published",
+    "--closing-lines",
+    "--goal-lines",
+  ]);
   const flags = args.filter((arg) => arg.startsWith("--") && !modes.has(arg));
   const folders = args.filter((arg, at) => !arg.startsWith("--") && !valued.has(at));
   const known =
-    keep || closing
+    keep || closing || goal
       ? ["--dry-run", "--check", "--undo"]
       : ["--dry-run", "--check", "--undo", "--source-check"];
-  // #522: with --keep-published (and #527 --closing-lines), the undo has a dry run too.
+  // #522: with --keep-published (and #527 --closing-lines, #550 --goal-lines), the undo has a dry
+  // run too.
   const undoDryRun =
-    (keep || closing) &&
+    (keep || closing || goal) &&
     flags.length === 2 &&
     flags.includes("--undo") &&
     flags.includes("--dry-run");
   if (
-    (keep && closing) ||
+    [keep, closing, goal].filter(Boolean).length > 1 ||
     flags.some((flag) => !known.includes(flag)) ||
     (flags.length > 1 && !undoDryRun) ||
     folders.length !== 1
   ) {
     console.error(
-      "Usage: node scripts/content/import-drafts.mjs <export folder> [--keep-published | --closing-lines] [--dry-run | --check | --undo | --source-check [--base <ref>] [--extra <file>]...] (with --keep-published or --closing-lines also --undo --dry-run)",
+      "Usage: node scripts/content/import-drafts.mjs <export folder> [--keep-published | --closing-lines | --goal-lines] [--dry-run | --check | --undo | --source-check [--base <ref>] [--extra <file>]...] (with --keep-published, --closing-lines or --goal-lines also --undo --dry-run)",
     );
     process.exit(2);
   }
@@ -1577,7 +1847,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.ar
     if (flags[0] === "--source-check") {
       process.exit(sourceCheck(folders[0], valueOf("--base") ?? "origin/main", extras) ? 0 : 1);
     }
-    if (closing) {
+    if (goal) {
+      const lines = readGoalLineExport(folders[0]);
+      process.stdout.write(
+        flags[0] === "--check"
+          ? goalLinesCheckSql(lines)
+          : flags.includes("--undo")
+            ? goalLinesUndoSql(lines, { dryRun: undoDryRun })
+            : goalLinesSql(lines, { dryRun: flags[0] === "--dry-run" }),
+      );
+    } else if (closing) {
       const lines = readClosingLineExport(folders[0]);
       process.stdout.write(
         flags[0] === "--check"

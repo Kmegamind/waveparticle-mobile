@@ -1,7 +1,8 @@
 import { connection } from "next/server";
+import { DEFAULT_COMPANION_ID } from "@/lib/content/companions";
 import { getStoryContent } from "@/lib/content/repository";
+import { companionGoalLines, dialogueStories } from "@/lib/goal-dialogue/lines";
 import { guestStartStoryId } from "@/lib/prototype/guest-start";
-import { storyProfiles } from "@/lib/prototype/story-inputs";
 import { GoalDialogue } from "./goal-dialogue";
 
 export const instant = false;
@@ -10,11 +11,16 @@ export default function TryGoalPage() {
   return <TryGoalPageContent />;
 }
 
-// The stories are read from the story content when the page is requested (#284).
+// The stories are read from the story content when the page is requested (#284). #550: each
+// story brings its published opening and pools, and the default Companion his published lines.
 async function TryGoalPageContent() {
   await connection();
   const content = await getStoryContent();
   return (
-    <GoalDialogue stories={storyProfiles(content)} startStoryId={guestStartStoryId(content)} />
+    <GoalDialogue
+      companionLines={companionGoalLines(content, DEFAULT_COMPANION_ID)}
+      startStoryId={guestStartStoryId(content)}
+      stories={dialogueStories(content)}
+    />
   );
 }

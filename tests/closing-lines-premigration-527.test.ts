@@ -55,8 +55,10 @@ describe("#527 review I2 the admin works before the migration", () => {
     expect(data.ok).toBe(true);
     expect(data.closingLines).toBe(false);
     expect(data.stories).toEqual([STORY]);
-    expect(selects).toHaveLength(2);
-    expect(selects[1]).not.toContain("closing_line");
+    // #550: the first read also names the goal-dialogue columns, the second the closing columns
+    // without them, the last neither.
+    expect(selects).toHaveLength(3);
+    expect(selects[2]).not.toContain("closing_line");
     expect(log).toHaveBeenCalledTimes(1);
     // The story page leaves the two lines out; every other field is there.
     const labels = storyFields("opp", STORY, [STORY], data.fields, data.closingLines).map(

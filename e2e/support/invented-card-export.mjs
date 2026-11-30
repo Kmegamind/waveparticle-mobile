@@ -149,3 +149,55 @@ export function writeInventedClosingLines({ companionId = "oppenheimer", storyId
   writeFileSync(path.join(base, "app", "closing_lines.json"), JSON.stringify(lines, null, 2));
   return base;
 }
+
+/** #550: the invented goal-dialogue lines of a story: two per pool, each naming its story. */
+export const newGoalPool = (storyId, pool) => [
+  `Invented ${pool} line one of ${storyId}.`,
+  `Invented ${pool} line two of ${storyId}.`,
+];
+/** #550: the invented goal-dialogue lines of a Companion. */
+export const newCompanionGoalLine = (companionId, field) =>
+  `Invented ${field.replace(/_/g, " ")} line of ${companionId}.`;
+
+/**
+ * #550: an INVENTED goal-lines export (app/companion.json and app/goal_lines.json, the shape agreed
+ * with the story pipeline for `characters/<id>/export/app/goal_lines.json`) in the system's
+ * temporary directory, outside the repository. Returns its path.
+ * @param {{ companionId?: string, storyIds: string[], change?: (lines: Record<string, any>) => void }} options
+ */
+export function writeInventedGoalLines({ companionId = "oppenheimer", storyIds, change }) {
+  const own = JSON.parse(readFileSync(path.join(repo, "src/content/companions.json"), "utf8")).find(
+    (row) => row.id === companionId,
+  );
+  if (!own) throw new Error(`no Companion ${companionId}`);
+  const lines = {
+    companion: Object.fromEntries(
+      ["not_sure", "split_question", "plan_intro"].map((field) => [
+        field,
+        newCompanionGoalLine(companionId, field),
+      ]),
+    ),
+    stories: Object.fromEntries(
+      storyIds.map((id) => [
+        id,
+        {
+          reactions: {
+            specific: newGoalPool(id, "specific"),
+            vague: newGoalPool(id, "vague"),
+            big: newGoalPool(id, "big"),
+          },
+          splitting: newGoalPool(id, "splitting"),
+        },
+      ]),
+    ),
+  };
+  change?.(lines);
+  const base = mkdtempSync(path.join(tmpdir(), "wp-invented-goal-lines-"));
+  mkdirSync(path.join(base, "app"), { recursive: true });
+  writeFileSync(
+    path.join(base, "app", "companion.json"),
+    JSON.stringify({ ...own, line: "Invented export line." }, null, 2),
+  );
+  writeFileSync(path.join(base, "app", "goal_lines.json"), JSON.stringify(lines, null, 2));
+  return base;
+}

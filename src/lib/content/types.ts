@@ -38,6 +38,30 @@ export type OppenheimerStory = StoryFacts & {
   provenance: { entry: string; sequence: string; keySlices: string };
 };
 
+/** The shape of a Goal the goal dialogue reacts to (FLOW 4.3, GD2). */
+export type GoalShape = "specific" | "vague" | "big";
+
+/**
+ * #550 (GOAL-LINES-PER-STORY): a story's published goal-dialogue pools. Each list holds only
+ * published, non-empty lines; an empty list means none is published.
+ */
+export type StoryGoalLines = {
+  /** His reaction to the shape of the Goal (GD2), one picked at random. */
+  reactions: Record<GoalShape, string[]>;
+  /** His line while the Goal is split (GD4's splitting state), one picked at random. */
+  splitting: string[];
+};
+
+/** #550: a Companion's own published goal-dialogue lines; a missing one is not published. */
+export type CompanionGoalLines = {
+  /** After Not sure (GD2). */
+  notSure?: string;
+  /** The split question (GD3). */
+  splitQuestion?: string;
+  /** Over the plan (GD4). */
+  planIntro?: string;
+};
+
 export type Companion = {
   id: string;
   name: string;
@@ -50,6 +74,11 @@ export type Companion = {
   portrait: string;
   /** Where Enter goes; null while the Companion has no stories. */
   enterHref: string | null;
+  /**
+   * #550: his published goal-dialogue lines; absent when none is published, and before migration
+   * 20261215000000.
+   */
+  goalLines?: CompanionGoalLines;
 };
 
 /** Model-only inputs: server side only, never sent to the browser. */
@@ -87,6 +116,11 @@ export type Story = {
    * (or absent) when none is published, and before get_story_content returns it.
    */
   carryLine?: string | null;
+  /**
+   * #550: the published reactions and splitting lines of the goal dialogue; absent when none is
+   * published, and before migration 20261215000000.
+   */
+  goalLines?: StoryGoalLines;
   inputs: StoryInputs;
 };
 

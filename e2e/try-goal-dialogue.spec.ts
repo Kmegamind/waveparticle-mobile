@@ -106,7 +106,8 @@ test("#33 #34 #35 #36 the walk-through: goal, time, split question, plan, Start"
   await expect(plan(page).getByLabel("Goal", { exact: true })).toHaveValue(
     "Write the methods section of my lab report",
   );
-  await expect(page.getByText("argue with it now, in ink, where it’s cheap")).toBeVisible();
+  // #550: his published plan introduction, or the neutral app line when he has none.
+  await expect(page.getByText("Here is a plan. Change anything before you start.")).toBeVisible();
   await expect(page.getByLabel("Your goal")).toHaveCount(0);
   await expect(page.getByRole("textbox")).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Split again" })).toBeVisible();
@@ -364,7 +365,7 @@ test("a crisis goal opens the safety page and is not kept", async ({ page }) => 
   await expect(page.getByLabel("Your goal")).toHaveValue("");
 });
 
-test("#30 AC2 a returning visit opens with one question that is not the previous one", async ({
+test("#30 AC2 #550 a returning visit opens with the story's own opening, not a pool in code", async ({
   page,
 }) => {
   await page.goto("/try");
@@ -379,7 +380,6 @@ test("#30 AC2 a returning visit opens with one question that is not the previous
         currentStep: 0,
       }),
     );
-    window.localStorage.setItem("waveparticle.prototype.lastOpening", "0");
   }, STORAGE_KEY);
   await page.reload();
   await expect(page.getByText("Write the report")).toBeVisible();
@@ -388,11 +388,12 @@ test("#30 AC2 a returning visit opens with one question that is not the previous
 
   await page.getByRole("link", { name: "Start a new Goal" }).click();
   await expect(page.locator('main.try-dialogue[data-ready="true"]')).toBeVisible();
+  // #550: no Companion's line lives in code, so the returning pool is gone: the opening is the
+  // start story's published opening, ending with the one question, as on a first visit.
   const opening = page.locator(".try-slip").first();
   const text = (await opening.innerText()).trim();
-  expect(text).not.toBe("What are you working on?");
-  expect(text).toMatch(/^[^.?!]*\?$/);
-  expect(text).not.toMatch(/welcome/i);
+  expect(text.endsWith("What are you working on?")).toBe(true);
+  expect(text).not.toMatch(/welcome|Jemez|canyon|Dudley|McMillan/i);
 });
 
 test("#31 US-GD-14 every turn goes to the server; after the Plan there is no input and edits send nothing", async ({

@@ -5,8 +5,18 @@ import { datesProblems } from "@/lib/content/dates";
 // fields appear on the Life Path and the goal dialogue, so none may carry a year, a date or an age
 // (PERIODS, DATES-ADMIN-ONLY). Pure: no database, no React.
 
-export const COMPANION_FIELDS = ["name", "tags", "who", "period"] as const;
-// #527: "closing" and "carry" are the made-ahead closing line and carry line of a story.
+// #550: "not_sure", "split_question" and "plan_intro" are the Companion's own goal-dialogue lines.
+export const COMPANION_FIELDS = [
+  "name",
+  "tags",
+  "who",
+  "period",
+  "not_sure",
+  "split_question",
+  "plan_intro",
+] as const;
+// #527: "closing" and "carry" are the made-ahead closing line and carry line of a story. #550:
+// "specific", "vague", "big" and "splitting" are its goal-dialogue pools, one line per row.
 export const STORY_FIELDS = [
   "title",
   "period",
@@ -16,9 +26,18 @@ export const STORY_FIELDS = [
   "path",
   "closing",
   "carry",
+  "specific",
+  "vague",
+  "big",
+  "splitting",
 ] as const;
 export type CompanionField = (typeof COMPANION_FIELDS)[number];
 export type StoryField = (typeof STORY_FIELDS)[number];
+
+/** #550: the story fields that hold a pool of lines, one per row. */
+export const POOL_FIELDS = ["specific", "vague", "big", "splitting"] as const;
+/** #550: the Companion fields that hold one goal-dialogue line. */
+export const COMPANION_LINE_FIELDS = ["not_sure", "split_question", "plan_intro"] as const;
 
 export type FieldKey =
   | { item: "companion"; code: string; field: Exclude<CompanionField, "period"> }
@@ -37,14 +56,23 @@ export const FIELD_LIMITS = {
   path: 400,
   closing: 600,
   carry: 300,
+  // #550: a pool (every line with the line breaks) and a Companion's one goal-dialogue line.
+  specific: 400,
+  vague: 400,
+  big: 400,
+  splitting: 400,
+  not_sure: 200,
+  split_question: 200,
+  plan_intro: 200,
 } as const;
 
 /** The goal dialogue's question that every opening ends with (scripts/content/content-files.mjs). */
 export const OPENING_QUESTION = "What are you working on?";
 
-const COMPANION_KEY = /^chr\.([a-z]{2,8})\.(name|tags|who|period\.([1-9][0-9]{0,2}))$/;
+const COMPANION_KEY =
+  /^chr\.([a-z]{2,8})\.(name|tags|who|not_sure|split_question|plan_intro|period\.([1-9][0-9]{0,2}))$/;
 const STORY_KEY =
-  /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry)$/;
+  /^([a-z]{2,8})\.([a-z0-9][a-z0-9-]*)\.(title|period|goal|who|opening|path|closing|carry|specific|vague|big|splitting)$/;
 
 export function parseFieldKey(key: string): FieldKey | null {
   if (typeof key !== "string") return null;
@@ -52,7 +80,7 @@ export function parseFieldKey(key: string): FieldKey | null {
   if (companion) {
     const [, code, field, period] = companion;
     if (period) return { item: "companion", code, field: "period", period: Number(period) };
-    return { item: "companion", code, field: field as "name" | "tags" | "who" };
+    return { item: "companion", code, field: field as Exclude<CompanionField, "period"> };
   }
   const story = key.match(STORY_KEY);
   if (story && story[1] !== "chr") {
@@ -124,6 +152,23 @@ export function fieldProblems(
   if (text.length > limit) return [`Keep it to ${limit} characters or fewer.`];
   const problems = datesProblems(text);
   if (/\{age\}/i.test(text)) problems.push("Mentions an age ({age}). Ages stay in the admin.");
+  // #550: a pool holds one line per row, with no empty row; a reaction is never a question
+  // (FLOW 4.3, GD2); a Companion's goal-dialogue line is one line.
+  if (key.item === "story" && (POOL_FIELDS as readonly string[]).includes(key.field)) {
+    if (text.split(/\r?\n/).some((line) => line.trim() === "")) {
+      problems.push("Write one line per row, with no empty row.");
+    }
+    if (key.field !== "splitting" && text.includes("?")) {
+      problems.push("A reaction is never a question. Remove the question mark.");
+    }
+  }
+  if (
+    key.item === "companion" &&
+    (COMPANION_LINE_FIELDS as readonly string[]).includes(key.field) &&
+    /[\r\n]/.test(text)
+  ) {
+    problems.push("Keep it to one line.");
+  }
   if (
     key.item === "story" &&
     key.field === "opening" &&

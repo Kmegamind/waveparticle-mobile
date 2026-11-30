@@ -32,7 +32,7 @@ import {
 } from "@/lib/progress/account-lines";
 import { premadeStepCards } from "@/lib/progress/premade-cards";
 import { openViewerFocusSession } from "@/lib/progress/viewer-session";
-import { NOT_WRITTEN_YET, goalLinesFor } from "@/lib/prototype/goal-lines";
+import { NEUTRAL_OPENING, goalLinesFor } from "@/lib/prototype/goal-lines";
 import { isStoryId, storyIds } from "@/lib/prototype/story-inputs";
 import type { SafetyCheck } from "@/lib/safety/check";
 import { finishAccountRun, summaryOf } from "@/lib/summary/finish-run";
@@ -295,8 +295,9 @@ describe("#521 the Life Path and the goal dialogue for any Companion", () => {
   });
 
   it("test_521_the_goal_dialogue_never_shows_oppenheimers_own_lines_for_another_companion", () => {
+    // #550: an empty opening shows the neutral question, never "Not written yet".
     const other = goalLinesFor({ opening: "" });
-    expect(other.opening).toBe(NOT_WRITTEN_YET);
+    expect(other.opening).toBe(NEUTRAL_OPENING);
     // #543: no Oppenheimer line at all; the lines with no per-Companion source are empty.
     expect(other.splittingLine()).toBe("");
     for (const shape of ["specific", "vague", "big"] as const) {
@@ -307,8 +308,8 @@ describe("#521 the Life Path and the goal dialogue for any Companion", () => {
     expect(goalLinesFor({ opening: "Invented opening. What are you working on?" }).opening).toBe(
       "Invented opening. What are you working on?",
     );
-    // The default Companion keeps his own lines (AC2).
-    expect(goalLinesFor(null).opening).toMatch(/Jemez Springs/);
+    // #550: the default Companion has no lines in code either; his come from his story.
+    expect(goalLinesFor(null).opening).toBe(NEUTRAL_OPENING);
   });
 });
 

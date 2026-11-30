@@ -11,7 +11,15 @@ export type NameLookup = {
   promptPurpose: Record<string, string>;
 };
 
-const COMPANION_FIELDS: Record<string, string> = { name: "Name", tags: "Tags", who: "Who I am" };
+const COMPANION_FIELDS: Record<string, string> = {
+  name: "Name",
+  tags: "Tags",
+  who: "Who I am",
+  // #550: his goal-dialogue lines.
+  not_sure: "Goal dialogue: after Not sure",
+  split_question: "Goal dialogue: split question",
+  plan_intro: "Goal dialogue: plan introduction",
+};
 const STORY_FIELDS: Record<string, string> = {
   title: "Title",
   period: "Period",
@@ -21,6 +29,11 @@ const STORY_FIELDS: Record<string, string> = {
   path: "Life Path description",
   closing: "Closing line",
   carry: "Carry line",
+  // #550: the story's goal-dialogue pools.
+  specific: "Reaction: specific goal",
+  vague: "Reaction: vague goal",
+  big: "Reaction: big goal",
+  splitting: "Splitting lines",
 };
 
 const kindLabel = (kind: string) =>
