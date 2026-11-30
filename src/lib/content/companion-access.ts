@@ -91,11 +91,22 @@ export type ListedCompanion = Companion & {
  * story content; only Companions and story counts are read.
  */
 export function companionsForViewer(content: StoryContent, role: ViewerRole): ListedCompanion[] {
-  return content.companions.map((companion) => {
+  return content.companions.map(withoutGoalLines).map((companion) => {
     if (isPublicCompanion(companion)) return { ...companion, preview: false };
     if (canPreview(role) && hasStories(content, companion.id)) {
       return { ...companion, enterHref: companionHref(companion.id), preview: true };
     }
     return { ...companion, enterHref: null, preview: false };
   });
+}
+
+/**
+ * #550 review: a Companion as a page outside the goal dialogue hands it to the browser, without his
+ * goal-dialogue lines (only the dialogue needs them; a Companion who is not public yet keeps them
+ * off every other page's payload).
+ */
+export function withoutGoalLines(companion: Companion): Companion {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- the lines are dropped on purpose
+  const { goalLines, ...rest } = companion;
+  return rest;
 }

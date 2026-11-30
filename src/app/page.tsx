@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { getAppTexts } from "@/lib/app-text/repository";
 import { AppTextProvider } from "@/lib/app-text/provider";
+import { withoutGoalLines } from "@/lib/content/companion-access";
 import { getStoryContentForViewer } from "@/lib/content/repository";
 import { homeView } from "@/lib/home/home-view";
 import { createSupabaseProgressStore } from "@/lib/progress/supabase-progress";
@@ -33,7 +34,11 @@ async function HomeContent() {
     view.kind === "goal" ? continueHref({ id: view.card.goalId, status: view.card.status }) : null;
   return (
     <AppTextProvider texts={await getAppTexts()}>
-      <ProtectedHome companions={content.companions} continueHref={href} view={view} />
+      <ProtectedHome
+        companions={content.companions.map(withoutGoalLines)}
+        continueHref={href}
+        view={view}
+      />
     </AppTextProvider>
   );
 }
