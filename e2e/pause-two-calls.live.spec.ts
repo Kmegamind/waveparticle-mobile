@@ -3,9 +3,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { promptMark, promptsSince } from "./support/stub-prompts";
 
 // #56 (US-AI-3, PAUSE-TWO-CALLS) with a model configured (the "mobile-live" project, stub model):
-// R1 shows call one's stuck story first, then his message from call two, as in the merged
-// prototype (wp-prototype_2026-11-12_v4_live-ai.html, R1). Set R1_SCREENSHOT to a file path to
-// save the screen for the pull request.
+// R1 shows his message from call two. Call one's stuck story is made and kept in the session, but
+// since #554 (owner, 2026-12-01) it is not shown. Set R1_SCREENSHOT to a file path to save the
+// screen for the pull request.
 
 const scene = JSON.parse(readFileSync("docs/demo/site-search.stage0.json", "utf8")).scene as {
   pauseProp: string;
@@ -43,13 +43,41 @@ async function seed(page: Page) {
   await expect(page.getByTestId("story-card")).toBeVisible();
 }
 
+/** Call one's stuck story as kept in the session (no longer on the screen, #554). */
+async function stuckStory(page: Page): Promise<string> {
+  const story = await page.evaluate(() => {
+    const find = (value: unknown): string | null => {
+      if (typeof value !== "object" || value === null) return null;
+      const record = value as Record<string, unknown>;
+      if (typeof record.stuckStory === "string") return record.stuckStory;
+      for (const child of Object.values(record)) {
+        const found = find(child);
+        if (found) return found;
+      }
+      return null;
+    };
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i)!;
+      try {
+        const found = find(JSON.parse(window.localStorage.getItem(key) ?? "null"));
+        if (found) return found;
+      } catch {
+        // Not JSON: not the session.
+      }
+    }
+    return null;
+  });
+  expect(story).not.toBeNull();
+  return story!;
+}
+
 async function pauseAndWait(page: Page) {
   await page.getByRole("button", { name: "Pause" }).click();
   await expect(page).toHaveURL(/\/try\/rest/);
   await expect(page.getByTestId("his-message").first()).toBeVisible({ timeout: 15_000 });
 }
 
-test("#56 AC1 AC2 R1 shows the stuck story, then his words, a new prop on each Pause", async ({
+test("#56 #554 R1 shows his words and not the stuck story, a new prop on each Pause", async ({
   page,
   request,
 }) => {
@@ -57,14 +85,12 @@ test("#56 AC1 AC2 R1 shows the stuck story, then his words, a new prop on each P
   const before = await promptMark(request);
   await pauseAndWait(page);
 
-  const story = page.getByTestId("his-stuck-story");
   const message = page.getByTestId("his-message").first();
-  await expect(story).toContainText(scene.pauseProp);
   await expect(message).toHaveText("I cannot get on with it, and I feel restless.");
-  // The stuck story comes first on the page, with the tape; his message follows it.
-  const storyBox = (await story.boundingBox())!;
-  const messageBox = (await message.boundingBox())!;
-  expect(storyBox.y).toBeLessThan(messageBox.y);
+  // #554: the stuck story is not on the page; it is kept for call two only.
+  await expect(page.getByTestId("his-stuck-story")).toHaveCount(0);
+  const story = await stuckStory(page);
+  expect(story).toContain(scene.pauseProp);
   await expect(page.getByText(/Test data/)).toHaveCount(0);
   if (process.env.R1_SCREENSHOT) await page.screenshot({ path: process.env.R1_SCREENSHOT });
 
@@ -73,11 +99,10 @@ test("#56 AC1 AC2 R1 shows the stuck story, then his words, a new prop on each P
   const callOne = prompts.filter((prompt) => prompt.startsWith(CALL_ONE));
   const callTwo = prompts.filter((prompt) => prompt.startsWith(CALL_TWO));
   expect(callOne.some((prompt) => prompt.includes("Pause number: 1"))).toBe(true);
-  const shown = await story.innerText();
-  expect(callTwo.some((prompt) => prompt.includes(shown))).toBe(true);
+  expect(callTwo.some((prompt) => prompt.includes(story))).toBe(true);
   for (const prompt of [...callOne, ...callTwo]) expect(prompt).not.toContain("Outline");
 
-  const first = await story.innerText();
+  const first = story;
 
   // The second Pause in the Step gets another prop and another category.
   await page.getByRole("button", { name: "Back to step" }).click();
@@ -86,7 +111,8 @@ test("#56 AC1 AC2 R1 shows the stuck story, then his words, a new prop on each P
   await expect(page.getByRole("dialog")).toHaveCount(0);
   const beforeSecond = await promptMark(request);
   await pauseAndWait(page);
-  const second = await page.getByTestId("his-stuck-story").innerText();
+  await expect.poll(() => stuckStory(page)).not.toBe(first);
+  const second = await stuckStory(page);
   expect(second).not.toContain(scene.pauseProp);
   expect(scene.props.some((prop) => second.includes(prop))).toBe(true);
   // The second Pause sent pause number 2. Only this test pauses twice in a Step, so a call one
