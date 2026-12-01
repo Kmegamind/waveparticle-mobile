@@ -140,12 +140,11 @@ function push(rules: string[], id: string, hit: boolean) {
  */
 export type LineLimits = { max_words: number; max_sentences?: number; min_sentences?: number };
 
-/** Size limits of a generated plan (the plan_split prompt row's `params.checks`, #282). */
-export type PlanLimits = {
-  title_max_chars: number;
-  step_title_max_chars: number;
-  description_max_words: number;
-};
+/**
+ * #552 (owner, 2026-12-01): the plan has no content checks. These caps are only a silent safeguard
+ * against an absurd answer (a runaway list or text); a real plan never comes near them.
+ */
+export const PLAN_SAFEGUARD = { max_steps: 100, max_chars: 1_000 } as const;
 
 const isCount = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= 0;
@@ -159,13 +158,6 @@ export function readLineLimits(value: unknown): LineLimits | null {
     if (limits[name] !== undefined && !isCount(limits[name])) return null;
   }
   return limits as LineLimits;
-}
-
-export function readPlanLimits(value: unknown): PlanLimits | null {
-  if (typeof value !== "object" || value === null) return null;
-  const limits = value as Record<string, unknown>;
-  const names = ["title_max_chars", "step_title_max_chars", "description_max_words"];
-  return names.every((name) => isCount(limits[name])) ? (limits as PlanLimits) : null;
 }
 
 /**
@@ -310,10 +302,38 @@ function lengthFails(limits: LineLimits, sentenceCount: number, wordCount: numbe
   );
 }
 
+/**
+ * Rescales whole minutes in proportion so they add up to exactly `total` (#552). Each step keeps
+ * at least 1 minute; the last step takes the rounding difference. Null when there are more steps
+ * than minutes, so not every step can have 1.
+ */
+export function rescaleMinutes(minutes: number[], total: number): number[] | null {
+  if (minutes.length === 0 || minutes.length > total) return null;
+  const sum = minutes.reduce((all, value) => all + value, 0);
+  if (sum === total) return [...minutes];
+  const scaled = minutes.map((value) => Math.max(1, Math.floor((value * total) / sum)));
+  const last = scaled.length - 1;
+  scaled[last] = 0;
+  let rest = total - scaled.reduce((all, value) => all + value, 0);
+  // Too many minutes after rounding up to 1: take them back from the largest steps first.
+  while (rest < 1) {
+    let largest = 0;
+    for (let i = 1; i < last; i += 1) if (scaled[i] > scaled[largest]) largest = i;
+    scaled[largest] -= 1;
+    rest += 1;
+  }
+  scaled[last] = rest;
+  return scaled;
+}
+
+/**
+ * The plan of `plan_split` (#552, owner 2026-12-01): only what the screen needs. The answer is an
+ * object with a title and at least one step; each step has a title and whole minutes above 0. The
+ * minutes are rescaled to the chosen total. There is no length, word, wording or script check.
+ */
 export function checkPlan(
   value: unknown,
   totalMinutes: number,
-  limits: PlanLimits,
 ): { ok: true; plan: GeneratedPlan } | { ok: false; rejectedRules: string[] } {
   const rejected: string[] = [];
   const record = isRecord(value) ? value : null;
@@ -323,13 +343,9 @@ export function checkPlan(
   const steps = Array.isArray(record?.steps) ? record.steps : null;
 
   push(rejected, "parse", record === null || steps === null);
-  push(
-    rejected,
-    "empty",
-    title.length === 0 || title.length > limits.title_max_chars || steps?.length === 0,
-  );
-  push(rejected, "failure_text", FAILURE_WORDING.test(title));
-  push(rejected, "cjk", CJK.test(title));
+  push(rejected, "empty", title.length === 0 || steps?.length === 0);
+  push(rejected, "size", title.length > PLAN_SAFEGUARD.max_chars);
+  push(rejected, "size", (steps?.length ?? 0) > PLAN_SAFEGUARD.max_steps);
 
   const parsedSteps =
     steps?.map((step) => {
@@ -339,29 +355,30 @@ export function checkPlan(
         typeof item.description === "string" ? cleanLine(item.description, null) : "";
       const minutes = item.minutes;
       const minutesOk = typeof minutes === "number" && Number.isInteger(minutes) && minutes > 0;
+      push(rejected, "empty", stepTitle.length === 0);
       push(
         rejected,
-        "empty",
-        stepTitle.length === 0 || stepTitle.length > limits.step_title_max_chars,
-      );
-      push(
-        rejected,
-        "empty",
-        description.length === 0 || words(description) > limits.description_max_words,
+        "size",
+        stepTitle.length > PLAN_SAFEGUARD.max_chars ||
+          description.length > PLAN_SAFEGUARD.max_chars,
       );
       push(rejected, "minutes", !minutesOk);
-      push(rejected, "failure_text", FAILURE_WORDING.test(`${stepTitle} ${description}`));
-      push(rejected, "cjk", CJK.test(`${stepTitle} ${description}`));
       return { title: stepTitle, description, minutes: minutesOk ? minutes : 0 };
     }) ?? [];
 
-  const sum = parsedSteps.reduce((total, step) => total + step.minutes, 0);
-  push(rejected, "minutes", sum !== totalMinutes);
-
   if (rejected.length > 0) return { ok: false, rejectedRules: unique(rejected) };
+  const minutes = rescaleMinutes(
+    parsedSteps.map((step) => step.minutes),
+    totalMinutes,
+  );
+  if (!minutes) return { ok: false, rejectedRules: ["minutes"] };
   return {
     ok: true,
-    plan: { source: "generated", title, steps: parsedSteps },
+    plan: {
+      source: "generated",
+      title,
+      steps: parsedSteps.map((step, i) => ({ ...step, minutes: minutes[i] })),
+    },
   };
 }
 

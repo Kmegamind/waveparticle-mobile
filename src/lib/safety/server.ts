@@ -126,7 +126,8 @@ export function serverSafetyCheckFrom(options: {
 /**
  * One log line per event (US-SAF-6 AC1, #119): `safety_crisis` when S1 is shown,
  * `safety_classifier_failed` when the keyword layer had to decide alone. Each holds exactly the
- * fields of `SafetyEventFields`, plus the failure's reason; never the text or a hash of it (AC2).
+ * fields of `SafetyEventFields`, plus the failure's reason and, for a "request" failure, the
+ * provider's HTTP status (#552); never the text or a hash of it (AC2).
  */
 export function safetyLogFields(event: SafetyEvent): LogFields {
   const common = {
@@ -140,7 +141,12 @@ export function safetyLogFields(event: SafetyEvent): LogFields {
     latencyMs: event.latencyMs,
   };
   return event.kind === "classifier_failed"
-    ? { event: "safety_classifier_failed", ...common, reason: event.reason }
+    ? {
+        event: "safety_classifier_failed",
+        ...common,
+        reason: event.reason,
+        ...(event.providerStatus === undefined ? {} : { providerStatus: event.providerStatus }),
+      }
     : { event: "safety_crisis", ...common };
 }
 

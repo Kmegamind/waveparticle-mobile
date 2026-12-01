@@ -394,7 +394,8 @@ describe("M2: the split runs through splitGoal", () => {
     expect(budget.snapshot().calls).toBe(0);
   });
 
-  it("test_us_ai_12_m2_a_plan_that_does_not_add_up_fails_the_final_check", async () => {
+  // #552 (owner, 2026-12-01): minutes that do not add up are rescaled, no longer a failure.
+  it("test_552_m2_a_plan_that_does_not_add_up_is_rescaled_to_the_total", async () => {
     const offByOne = (prompt: string) =>
       isSplit(prompt)
         ? JSON.stringify({
@@ -412,7 +413,7 @@ describe("M2: the split runs through splitGoal", () => {
       },
       deps(offByOne),
     );
-    expect(records[0].status).toBe("failed");
+    expect(records[0].status).toBe("ok");
   });
 });
 

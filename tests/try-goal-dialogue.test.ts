@@ -453,13 +453,20 @@ describe("split server logic", () => {
     expect(await splitGoal(input, deps({ env: keys, createGateway: () => thrown }))).toEqual({
       status: "failed",
     });
+    const noSteps = fakeGateway(async () => ({ ...generated, steps: [] }));
+    expect(await splitGoal(input, deps({ env: keys, createGateway: () => noSteps }))).toEqual({
+      status: "failed",
+    });
+    // #552: minutes that do not add up are rescaled to the chosen time, not a failure.
     const wrongSum = fakeGateway(async () => ({
       ...generated,
       steps: [{ title: "Outline", description: "List.", minutes: 10 }],
     }));
-    expect(await splitGoal(input, deps({ env: keys, createGateway: () => wrongSum }))).toEqual({
-      status: "failed",
-    });
+    const rescaled = await splitGoal(input, deps({ env: keys, createGateway: () => wrongSum }));
+    expect(rescaled.status).toBe("plan");
+    if (rescaled.status === "plan") {
+      expect(rescaled.plan.steps[0]?.minutes).toBe(input.totalMinutes);
+    }
   });
 
   it("refuses beyond the daily cap without calling the model", async () => {

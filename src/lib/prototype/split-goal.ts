@@ -3,6 +3,7 @@
  * Never logs or stores the goal text. The safety gate runs before any model call.
  */
 import type { ModelGateway, PlanStep } from "@/lib/model-gateway";
+import { rescaleMinutes } from "@/lib/model-gateway/checks";
 import { MODEL_GATEWAY_ENV_NAMES } from "@/lib/model-gateway/server";
 import { keywordOnlySafetyCheck, type SafetyCheck } from "@/lib/safety/check";
 import { isModelCallLimitOn, takeModelCall } from "./cost-cap";
@@ -44,9 +45,13 @@ function isValidInput(input: SplitInput): boolean {
   );
 }
 
-function isValidPlan(plan: SplitPlan, totalMinutes: number): boolean {
-  if (typeof plan.title !== "string" || plan.title.trim().length === 0) return false;
-  if (!Array.isArray(plan.steps) || plan.steps.length === 0) return false;
+/**
+ * The plan as shown, or null when it cannot be shown. Minutes that do not add up to the chosen
+ * time are rescaled to it (#552, owner 2026-12-01), on /goal and on /try alike.
+ */
+function usablePlan(plan: SplitPlan, totalMinutes: number): SplitPlan | null {
+  if (typeof plan.title !== "string" || plan.title.trim().length === 0) return null;
+  if (!Array.isArray(plan.steps) || plan.steps.length === 0) return null;
   const ok = plan.steps.every(
     (step) =>
       typeof step.title === "string" &&
@@ -55,8 +60,13 @@ function isValidPlan(plan: SplitPlan, totalMinutes: number): boolean {
       Number.isInteger(step.minutes) &&
       step.minutes > 0,
   );
-  const sum = plan.steps.reduce((total, step) => total + step.minutes, 0);
-  return ok && sum === totalMinutes;
+  if (!ok) return null;
+  const minutes = rescaleMinutes(
+    plan.steps.map((step) => step.minutes),
+    totalMinutes,
+  );
+  if (!minutes) return null;
+  return { ...plan, steps: plan.steps.map((step, i) => ({ ...step, minutes: minutes[i] })) };
 }
 
 export async function splitGoal(input: SplitInput, deps: SplitDeps): Promise<SplitOutcome> {
@@ -86,5 +96,6 @@ export async function splitGoal(input: SplitInput, deps: SplitDeps): Promise<Spl
   } catch {
     return { status: "failed" };
   }
-  return isValidPlan(plan, input.totalMinutes) ? { status: "plan", plan } : { status: "failed" };
+  const shown = usablePlan(plan, input.totalMinutes);
+  return shown ? { status: "plan", plan: shown } : { status: "failed" };
 }

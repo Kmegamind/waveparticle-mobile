@@ -1,3 +1,4 @@
+import { providerStatusOf, type ProviderStatus } from "@/lib/model-gateway/http";
 import type { ModelProvider } from "@/lib/model-gateway/types";
 import type { PromptRow } from "@/lib/prompts/repository";
 import { renderPrompt } from "@/lib/prompts/template";
@@ -32,6 +33,8 @@ export type ClassifierOutcome =
       latencyMs: number;
       /** The prompt version that was asked, when the prompt was read before the failure (#119). */
       promptVersion?: number | null;
+      /** #552: what the provider answered, for a "request" failure (HTTP status, "network", "empty"). */
+      providerStatus?: ProviderStatus;
     };
 
 export type ClassifierInput = { text: string; previous: readonly string[] };
@@ -145,7 +148,14 @@ export function createSafetyClassifier(options: {
             : error instanceof Unreadable
               ? "parse"
               : "request";
-      return { ok: false, reason, latencyMs: now() - started, promptVersion: readVersion };
+      const providerStatus = reason === "request" ? providerStatusOf(error) : undefined;
+      return {
+        ok: false,
+        reason,
+        latencyMs: now() - started,
+        promptVersion: readVersion,
+        ...(providerStatus === undefined ? {} : { providerStatus }),
+      };
     } finally {
       clearTimeout(timer);
     }

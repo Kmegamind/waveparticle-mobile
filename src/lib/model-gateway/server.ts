@@ -19,6 +19,7 @@ export function logGatewayCall(event: GatewayLog): void {
       reason: event.reason,
       attempts: event.attempts,
       rejectedRules: event.rejectedRules,
+      ...(event.providerStatus === undefined ? {} : { providerStatus: event.providerStatus }),
     },
     { durationMs: event.latencyMs, level: failed ? "error" : "warn" },
   );
