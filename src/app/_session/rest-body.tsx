@@ -281,12 +281,8 @@ export function RestBody({ host }: { host: RestHost }) {
                 </button>
               </div>
             ) : null}
-            {rest?.stuckStory && hasFirstRestMessage(session) ? (
-              <figure className="rest-slip" data-testid="his-stuck-story">
-                <span aria-hidden="true" className="focus-tape" />
-                <p>{rest.stuckStory}</p>
-              </figure>
-            ) : null}
+            {/* #554 (owner, 2026-12-01): call one's stuck story is still made and sent to call
+                two, but it is not shown; his own first-person message is the first thing he says. */}
             {messages.map((message, position) =>
               message.from === "him" ? (
                 <figure className="rest-slip" data-testid="his-message" key={position}>
