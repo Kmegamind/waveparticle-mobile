@@ -2,10 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { createModelGateway, type ModelProvider } from "@/lib/model-gateway";
-import { checkPlan } from "@/lib/model-gateway/checks";
+import { checkPlan, rescaleMinutes } from "@/lib/model-gateway/checks";
 import { importSql } from "../scripts/prompts/import.mjs";
 import { parsePromptFile } from "../scripts/prompts/prompt-files.mjs";
-import { seedPlanLimits, seedPromptSource, seedRows } from "./support/seed-prompts";
+import { seedPromptSource, seedRows } from "./support/seed-prompts";
 
 // #40: the owner's planning prompt (2026-11-24, closes open item P1) is the plan_split seed,
 // word for word. The code checks on the answer are unchanged.
@@ -48,7 +48,7 @@ const step = (
   description,
   minutes,
 });
-const check = (value: unknown, total: number) => checkPlan(value, total, seedPlanLimits());
+const check = (value: unknown, total: number) => checkPlan(value, total);
 
 describe("plan_split seed file (#40)", () => {
   it("test_40_seed_is_the_owner_text_word_for_word", () => {
@@ -165,31 +165,39 @@ describe("plan_split answer parsing and checks (#40)", () => {
     expect(result).toEqual({ source: "failed", reason: "checks" });
   });
 
-  it("test_40_check_title_at_most_40_characters", () => {
-    expect(check(plan([step(5)], "a".repeat(40)), 5).ok).toBe(true);
-    expect(check(plan([step(5)], "a".repeat(41)), 5)).toEqual({
-      ok: false,
-      rejectedRules: ["empty"],
-    });
-    expect(check(plan([step(5)], ""), 5).ok).toBe(false);
-  });
-
-  it("test_40_check_step_title_at_most_80_characters", () => {
-    expect(check(plan([step(5, "b".repeat(80))]), 5).ok).toBe(true);
-    expect(check(plan([step(5, "b".repeat(81))]), 5)).toEqual({
-      ok: false,
-      rejectedRules: ["empty"],
-    });
-  });
-
-  it("test_40_check_description_at_most_40_words", () => {
+  it("test_552_check_has_no_length_word_wording_or_script_limits", () => {
     const words = (n: number) => Array.from({ length: n }, () => "word").join(" ");
-    expect(check(plan([step(5, "Sort clothes", words(40))]), 5).ok).toBe(true);
-    expect(check(plan([step(5, "Sort clothes", words(41))]), 5)).toEqual({
-      ok: false,
-      rejectedRules: ["empty"],
+    const loose = plan(
+      [
+        step(10, "b".repeat(120), words(80)),
+        step(10, "Note what failed — the error list", "Fix the error, later"),
+        step(10, "整理衣服", "分开深浅颜色"),
+      ],
+      "a".repeat(90),
+    );
+    expect(check(loose, 30).ok).toBe(true);
+    expect(check(plan([step(5)], ""), 5).ok).toBe(false);
+    expect(check(plan([step(5, "")]), 5).ok).toBe(false);
+  });
+
+  it("test_552_check_a_missing_description_is_empty_not_a_failure", () => {
+    const result = check({ title: "Laundry", steps: [{ title: "Sort", minutes: 5 }] }, 5);
+    expect(result).toEqual({
+      ok: true,
+      plan: {
+        source: "generated",
+        title: "Laundry",
+        steps: [{ title: "Sort", description: "", minutes: 5 }],
+      },
     });
-    expect(check(plan([step(5, "Sort clothes", "")]), 5).ok).toBe(false);
+  });
+
+  it("test_552_check_only_an_absurd_size_is_refused", () => {
+    expect(check(plan(Array.from({ length: 101 }, () => step(1))), 200)).toEqual({
+      ok: false,
+      rejectedRules: ["size"],
+    });
+    expect(check(plan([step(5)], "a".repeat(1_001)), 5).ok).toBe(false);
   });
 
   it("test_40_check_minutes_are_positive_whole_numbers", () => {
@@ -200,13 +208,34 @@ describe("plan_split answer parsing and checks (#40)", () => {
     }
   });
 
-  it("test_40_check_minutes_add_up_to_the_total", () => {
-    expect(check(plan([step(10), step(12)]), 22).ok).toBe(true);
-    expect(check(plan([step(10), step(11)]), 22)).toEqual({
+  it("test_552_check_minutes_that_do_not_add_up_are_rescaled_to_the_total", () => {
+    const result = check(plan([step(10), step(10), step(15)]), 30);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.plan.steps.map((s) => s.minutes)).toEqual([8, 8, 14]);
+    const short = check(plan([step(10), step(11)]), 22);
+    if (short.ok) expect(short.plan.steps.map((s) => s.minutes)).toEqual([10, 12]);
+    expect(short.ok).toBe(true);
+  });
+
+  it("test_552_rescale_keeps_one_minute_each_and_the_exact_total", () => {
+    expect(rescaleMinutes([10, 12], 22)).toEqual([10, 12]);
+    expect(rescaleMinutes([1, 1, 98], 10)).toEqual([1, 1, 8]);
+    expect(rescaleMinutes([50, 1, 1, 1], 5)).toEqual([2, 1, 1, 1]);
+    expect(rescaleMinutes([3], 30)).toEqual([30]);
+    for (const [minutes, total] of [
+      [[7, 3, 9, 1], 13],
+      [[1, 1, 1, 1, 1], 5],
+      [[40, 40, 40], 4],
+    ] as const) {
+      const out = rescaleMinutes([...minutes], total)!;
+      expect(out.reduce((a, b) => a + b, 0)).toBe(total);
+      expect(out.every((m) => Number.isInteger(m) && m >= 1)).toBe(true);
+    }
+    expect(rescaleMinutes([1, 1, 1], 2)).toBeNull();
+    expect(check(plan([step(1), step(1), step(1)]), 2)).toEqual({
       ok: false,
       rejectedRules: ["minutes"],
     });
-    expect(check(plan([step(10), step(13)]), 22).ok).toBe(false);
   });
 
   it("test_40_check_no_limit_on_the_number_of_steps", () => {

@@ -8,7 +8,6 @@ import {
   mentionsWord,
   MissingCompanionNameError,
   readLineLimits,
-  readPlanLimits,
   requireCompanionName,
   type LineLimits,
 } from "./checks";
@@ -21,6 +20,7 @@ import {
   unlistedPlaces,
   withoutProp,
 } from "./pause-checks";
+import { ProviderRequestError, providerStatusOf, type ProviderStatus } from "./http";
 import { REST_LAST_ROUND_INSTRUCTION } from "./rest-round";
 import { checkRunList, reusesCardNouns } from "./run-list";
 import type {
@@ -50,6 +50,11 @@ import type {
 
 /** Waiting time limit for one call, all attempts included. The real value is set by testing (TIME-LIMIT). */
 export const DEFAULT_TIME_LIMIT_MS = 12_000;
+/**
+ * The goal split's own limit (#552): a finer plan is long, and two tries did not fit in 12 s on
+ * prod. Used when no `timeLimitMs` is given; `planSplitTimeLimitMs` sets it on its own.
+ */
+export const PLAN_SPLIT_TIME_LIMIT_MS = 30_000;
 /** Part of the rest chat time limit kept for call 2, the review, when one is active (#524). */
 export const REST_REVIEW_RESERVE_MS = 4_000;
 /** Most attempts per call within the time limit, so a provider that fails at once is not hammered. */
@@ -164,6 +169,8 @@ export function createModelGateway(options: {
   prompts: PromptSource;
   /** Waiting time limit for one call, all attempts included (default 12 s). */
   timeLimitMs?: number;
+  /** The goal split's limit (default 30 s, or `timeLimitMs` when only that is given). */
+  planSplitTimeLimitMs?: number;
   /** Most attempts per call within the time limit (default 3). */
   maxAttempts?: number;
   log?: (event: GatewayLog) => void;
@@ -174,6 +181,8 @@ export function createModelGateway(options: {
   onAttempt?: (event: GatewayAttempt) => void;
 }): ModelGateway {
   const timeLimitMs = options.timeLimitMs ?? DEFAULT_TIME_LIMIT_MS;
+  const planSplitTimeLimitMs =
+    options.planSplitTimeLimitMs ?? options.timeLimitMs ?? PLAN_SPLIT_TIME_LIMIT_MS;
   const maxAttempts = Math.max(1, options.maxAttempts ?? DEFAULT_MAX_ATTEMPTS);
   const log = options.log ?? (() => undefined);
   /** `onAttempt` can never change a result: whatever it throws is ignored (#42). */
@@ -200,7 +209,8 @@ export function createModelGateway(options: {
     const started = Date.now();
     // Calls that make one message together (the two pause calls) share one time limit, counted
     // from when the message started (TIME-LIMIT, fix round 1 of #386).
-    let deadline = Math.min(started, startedAt ?? started) + timeLimitMs;
+    const limit = call === "plan_split" ? planSplitTimeLimitMs : timeLimitMs;
+    let deadline = Math.min(started, startedAt ?? started) + limit;
     if (deadline <= started) {
       log({
         call,
@@ -246,6 +256,12 @@ export function createModelGateway(options: {
       return { source: "failed", reason: "prompt" };
     }
     let rejectedRules: string[] = [];
+    // #552: every rule any attempt failed, so a timeout after a refused attempt still names it.
+    const failedRules: string[] = [];
+    const noteRules = (rules: string[]) => {
+      for (const rule of rules) if (!failedRules.includes(rule)) failedRules.push(rule);
+    };
+    let providerStatus: ProviderStatus | undefined;
     let reason: GatewayFailureReason = "request";
     let attempts = 0;
     let nextPrompt = prompt;
@@ -255,6 +271,7 @@ export function createModelGateway(options: {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         reason = "timeout";
+        noteRules(["timeout"]);
         break;
       }
       attempts += 1;
@@ -278,6 +295,7 @@ export function createModelGateway(options: {
           return parsed.value;
         }
         rejectedRules = parsed.rejectedRules;
+        noteRules(rejectedRules);
         reason = "checks";
         const retry = retryPrompt(prompt, rejectedRules, hints);
         // The Story words named so far stay in every later retry (cumulative hint).
@@ -287,6 +305,8 @@ export function createModelGateway(options: {
         controller.abort();
         reason = error instanceof TimeLimitError ? "timeout" : "request";
         rejectedRules = [reason];
+        noteRules(rejectedRules);
+        providerStatus = providerStatusOf(error) ?? providerStatus;
         report({ call, attempt: attempts, rejectedRules: [reason] });
         nextPrompt = prompt;
         if (reason === "timeout") break;
@@ -297,9 +317,10 @@ export function createModelGateway(options: {
       call,
       source: "failed",
       reason,
-      rejectedRules,
+      rejectedRules: failedRules,
       latencyMs: Date.now() - started,
       attempts,
+      ...(providerStatus === undefined ? {} : { providerStatus }),
     });
     return { source: "failed", reason };
   }
@@ -453,14 +474,13 @@ type Generated<R> = Extract<R, { source: "generated" }>;
  */
 const BUILDERS = {
   plan_split(row: PromptRow, input: PlanSplitInput): Built<Generated<PlanSplitResult>> {
-    const limits = readPlanLimits(checks(row));
-    if (!limits) throw missing("checks");
+    // #552: no `checks` setting is read, so a row without one is valid; the plan has no limits.
     return {
       prompt: planPrompt(input, row),
       accept: (raw) => {
         const parsed = parseModelJson(raw);
         if (parsed === null) return { ok: false, rejectedRules: ["parse"] };
-        const checked = checkPlan(parsed, input.totalMinutes, limits);
+        const checked = checkPlan(parsed, input.totalMinutes);
         if (!checked.ok) return checked;
         return { ok: true, value: checked.plan };
       },
@@ -889,7 +909,14 @@ function withTimeout(
     }, timeoutMs);
     work.then(
       (value) => finish(() => resolve(value)),
-      () => finish(() => reject(new Error("request"))),
+      // Only the provider's status is kept (#552); any other error text is dropped, so it never
+      // reaches a log (it may hold the prompt or the key).
+      (error: unknown) => {
+        const status = providerStatusOf(error);
+        finish(() =>
+          reject(status === undefined ? new Error("request") : new ProviderRequestError(status)),
+        );
+      },
     );
   });
 }

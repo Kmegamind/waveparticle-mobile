@@ -15,6 +15,8 @@ import { GoalDialogue } from "../try/goal/goal-dialogue";
 import { goalTurnForAccountAction, startGoalAction } from "./actions";
 
 export const instant = false;
+/** #552: the goal split may take up to 30 s (PLAN_SPLIT_TIME_LIMIT_MS) after the safety check. */
+export const maxDuration = 60;
 
 export default function GoalPage(props: PageProps<"/goal">) {
   return <GoalContent {...props} />;

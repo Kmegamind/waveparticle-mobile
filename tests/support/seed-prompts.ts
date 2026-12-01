@@ -1,6 +1,6 @@
 import path from "node:path";
 import type { CompanionKind } from "@/lib/model-gateway/types";
-import type { LineLimits, PlanLimits } from "@/lib/model-gateway/checks";
+import type { LineLimits } from "@/lib/model-gateway/checks";
 import type { PromptRow, PromptSource } from "@/lib/prompts/repository";
 import { readPromptDirectory } from "../../scripts/prompts/prompt-files.mjs";
 
@@ -33,8 +33,4 @@ export function seedLineLimits(kind: CompanionKind): LineLimits {
   if (kind === "rest_reply") return checksOf("rest_reply") as LineLimits;
   if (kind === "return_popup") return checksOf("return_popup") as LineLimits;
   return checksOf("closing_line") as LineLimits;
-}
-
-export function seedPlanLimits(): PlanLimits {
-  return checksOf("plan_split") as PlanLimits;
 }

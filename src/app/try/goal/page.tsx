@@ -6,6 +6,8 @@ import { guestStartStoryId } from "@/lib/prototype/guest-start";
 import { GoalDialogue } from "./goal-dialogue";
 
 export const instant = false;
+/** #552: the goal split may take up to 30 s (PLAN_SPLIT_TIME_LIMIT_MS) after the safety check. */
+export const maxDuration = 60;
 
 export default function TryGoalPage() {
   return <TryGoalPageContent />;

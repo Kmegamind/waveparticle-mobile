@@ -31,6 +31,8 @@ export type GatewayLog = {
   rejectedRules: string[];
   latencyMs: number;
   attempts: number;
+  /** #552: what the provider answered on the last failed request (HTTP status, "network", "empty"). */
+  providerStatus?: number | "network" | "empty";
 };
 
 /** One attempt of a call and the rules it failed (empty when it passed); offline runs only (#42). */

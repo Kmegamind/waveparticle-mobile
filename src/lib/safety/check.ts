@@ -82,7 +82,12 @@ export type SafetyEventFields = {
 };
 
 export type SafetyEvent =
-  | (SafetyEventFields & { kind: "classifier_failed"; reason: ClassifierFailureReason })
+  | (SafetyEventFields & {
+      kind: "classifier_failed";
+      reason: ClassifierFailureReason;
+      /** #552: the provider's answer on a "request" failure; never its body. */
+      providerStatus?: number | "network" | "empty";
+    })
   | (SafetyEventFields & { kind: "crisis" });
 const RANK: Record<ClassifierTier, number> = { none: 0, stress: 1, crisis: 2 };
 
@@ -157,6 +162,7 @@ export function createSafetyCheck(options: {
       emit({
         kind: "classifier_failed",
         reason: outcome.reason,
+        ...(outcome.providerStatus === undefined ? {} : { providerStatus: outcome.providerStatus }),
         ...fields(keyword, "keyword_alone", outcome.promptVersion ?? null),
       });
       return { ...gate(keyword, "keyword_alone"), classifierFailed: true };
